@@ -54,8 +54,12 @@ separate explicit "approved to build".
    tighter side padding, so Cyphers, Matches, Features and Numogram stay on
    the first row (net's mockup D, confirmed with her screenshot). desktop
    spacing unchanged.
-2. **select icon in the top-left corner.** a fixed icon to the right of the ⚙
-   display icon, same size/style family as ⚙, calling the same
+2. **select icon in the top-left corner.** a fixed icon directly to the right
+   of the ⚙ display icon, the SAME size as ⚙ (2.2em box), on phones and
+   desktop alike (net, 2026-11-22: "it should be the size of the display
+   dropdown icon and right next to it"; mockup approved "yes"). to keep
+   Numogram on the first phone row, the phone nav reserves 0.6em+56px on the
+   left and phone tab side padding is 0.4em (measured: no overlap at 520px), calling the same
    `histSelectionToggleMode`. the history header no longer shows it. the
    selection toolbar (count, Select visible, Remove, Cancel) and all
    selection/removal behaviour are unchanged.
@@ -71,9 +75,9 @@ separate explicit "approved to build".
   screenshots never show it; ⚙ and the right-corner icons behave as today.
 - when selection mode is on, the corner icon shows its "on" state (as the
   header button did); the toolbar stays above the history table.
-- (superseded 2026-11-22: net wants Numogram on the first row, mockup D;
-  the corner select icon therefore stacks under ⚙ on phones — pending
-  net's pick and colette's acceptance.)
+- (resolved 2026-11-22: icon beside ⚙ at ⚙'s size; tighter phone tabs keep
+  Numogram on row 1. tap target is ⚙-sized, below the 44px guideline, as ⚙
+  already is.)
 
 ## change shape
 
