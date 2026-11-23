@@ -94,3 +94,18 @@ risk: amber (ordinary UI; selection/removal logic untouched).
   `optNewPhrasesGoFirst`; Ignore Comments still in the ⚙ panel;
 - `bash scripts/test-local.sh safety` and `full` pass; one diff review; colette
   reviews the PR.
+
+## evidence (changes 1, 3, 4; 2026-11-22)
+
+- headless chromium, signed out: no nav tab box intersects `.focusOptionsBtn`,
+  `#focusModeBtn` or `#shareResultBtn` at 390px and 430px phones (520px
+  layout), 1024px or 1366px. phones: two tab rows (Cyphers Matches Features /
+  Numogram Export About Matrix). signed-in row not checked (no account in the
+  sandbox): net's iphone check.
+- New Phrases Go First renders once, in Matches → Match after Numerology
+  Mode; clicking its label toggles `optNewPhrasesGoFirst`. Ignore Comments
+  stays in the ⚙ panel.
+- `tests/matches-menu.test.js` now covers the moved option (handler, order,
+  restored value, not in the ⚙ panel); 4 of 5 tests fail on `22aa417`.
+- safety 55/55, full 166/166.
+- change 2 (select icon in the corner) not built: held for colette.

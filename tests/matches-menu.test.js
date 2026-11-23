@@ -37,7 +37,7 @@ function functionSource(source, name) {
 
 const DEFAULTS = {
   optNumerologyMode: false, optFiltCrossCipherMatch: true, optFiltSameCipherMatch: false,
-  optShowOnlyMatching: false, optLoadUserHistCiphers: true, optNumCalcMethod: 1,
+  optShowOnlyMatching: false, optLoadUserHistCiphers: true, optNewPhrasesGoFirst: false, optNumCalcMethod: 1,
   optGemSubstitutionMode: true, optGemMultCharPos: false, optGemMultCharPosReverse: false,
   optPhraseLimit: 5, dbPageItems: 15, dbScrollItems: 1
 };
@@ -75,7 +75,7 @@ function controls(html) {
 // breaks settings restore, the database load path, or the conf_* toggles.
 const EXPECTED = {
   chkbox_CCM: 'conf_CCM()', chkbox_SCM: 'conf_SCM()', chkbox_SOM: 'conf_SOM()',
-  chkbox_NMD: 'conf_NMD()', chkbox_SWC: 'conf_SWC()',
+  chkbox_NMD: 'conf_NMD()', chkbox_SWC: 'conf_SWC()', chkbox_NPGF: 'conf_NPGF()',
   chkbox_fullNumCalc: 'conf_NumCalc(1)', chkbox_redNumCalc: 'conf_NumCalc(2)', chkbox_offNumCalc: 'conf_NumCalc(0)',
   chkbox_subGemCalc: 'conf_GemCalc(&quot;sub&quot;)', chkbox_multGemCalc: 'conf_GemCalc(&quot;mult&quot;)',
   chkbox_multRevGemCalc: 'conf_GemCalc(&quot;multRev&quot;)',
@@ -110,7 +110,7 @@ test('the Find Matches button runs exactly what the Matches tab runs', () => {
 test('the panel follows the agreed order and drops the old hint', () => {
   const html = buildMenu();
   const order = ['value="Find Matches"', 'value="Reset Order"', '>Clear History</button>',
-    '>Match</div>', 'id="chkbox_CCM"', '>Input</div>', 'value="Enter As Words"', 'id="phrLimitBox"',
+    '>Match</div>', 'id="chkbox_CCM"', 'id="chkbox_NMD"', 'id="chkbox_NPGF"', '>Input</div>', 'value="Enter As Words"', 'id="phrLimitBox"',
     '>Calculate</div>', 'id="chkbox_fullNumCalc"', 'id="chkbox_subGemCalc"',
     '<details class="qgAcc matchFilesDb">', 'id="chkbox_SWC"', 'id="dbPageItemsBox"',
     'id="dbScrollItemsBox"', 'id="clearDBqueryBtn"', 'id="unloadDBBtn"', '</details>'];
@@ -128,14 +128,14 @@ test('the panel follows the agreed order and drops the old hint', () => {
 test('redrawing with restored non-default options shows each restored value', () => {
   const html = buildMenu({
     optNumerologyMode: true, optFiltCrossCipherMatch: false, optFiltSameCipherMatch: true,
-    optShowOnlyMatching: true, optLoadUserHistCiphers: false, optNumCalcMethod: 2,
+    optShowOnlyMatching: true, optLoadUserHistCiphers: false, optNumCalcMethod: 2, optNewPhrasesGoFirst: true,
     optGemSubstitutionMode: false, optGemMultCharPos: false, optGemMultCharPosReverse: true,
     optPhraseLimit: 9, dbPageItems: 40, dbScrollItems: 3
   });
   const checked = id => new RegExp(`id="${id}"[^>]*\\schecked\\b`).test(html);
   assert.deepEqual(
-    ['chkbox_CCM', 'chkbox_SCM', 'chkbox_SOM', 'chkbox_NMD', 'chkbox_SWC'].map(checked),
-    [false, true, true, true, false]);
+    ['chkbox_CCM', 'chkbox_SCM', 'chkbox_SOM', 'chkbox_NMD', 'chkbox_SWC', 'chkbox_NPGF'].map(checked),
+    [false, true, true, true, false, true]);
   assert.deepEqual(
     ['chkbox_fullNumCalc', 'chkbox_redNumCalc', 'chkbox_offNumCalc'].map(checked), [false, true, false]);
   assert.deepEqual(
@@ -143,4 +143,11 @@ test('redrawing with restored non-default options shows each restored value', ()
   assert.match(html, /id="phrLimitBox"[^>]*value="9"/);
   assert.match(html, /id="dbPageItemsBox"[^>]*value="40"/);
   assert.match(html, /id="dbScrollItemsBox"[^>]*value="3"/);
+});
+
+test('New Phrases Go First lives in Matches, Ignore Comments stays in the display panel', () => {
+  const panel = functionSource(calcSource, 'toggleFocusOptionsPanel');
+  assert.doesNotMatch(panel, /chkbox_NPGF/, 'not in the display panel any more');
+  assert.match(panel, /"Ignore Comments \[\.\.\.\]", "chkbox_APC", "conf_APC"/);
+  assert.equal(buildMenu().split('id="chkbox_NPGF"').length - 1, 1, 'exactly once, in the Matches menu');
 });

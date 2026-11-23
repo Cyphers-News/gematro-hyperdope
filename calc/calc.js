@@ -762,7 +762,6 @@ function toggleFocusOptionsPanel() {
 
 	// --- ordering phrases
 	o += '<div class="focusOptionsTitle">Phrases</div>'
-	o += displayOptionRow("New Phrases Go First", "chkbox_NPGF", "conf_NPGF", optNewPhrasesGoFirst)
 	o += displayOptionRow("Ignore Comments [...]", "chkbox_APC", "conf_APC", optAllowPhraseComments)
 
 	// --- database
@@ -1167,7 +1166,8 @@ function exportImageScale() {
 function createFindMatchesMenu() {
 	var o = document.getElementById("calcOptionsPanel").innerHTML
 
-	var CCMstate = ""; var SCMstate = ""; var SOMstate = ""; var NMDstate = ""; var SWCstate = "";
+	var CCMstate = ""; var SCMstate = ""; var SOMstate = ""; var NMDstate = ""; var SWCstate = ""; var NPGFstate = "";
+	if (optNewPhrasesGoFirst) NPGFstate = "checked"
 	if (optNumerologyMode) NMDstate = "checked"
 	if (optFiltCrossCipherMatch) CCMstate = "checked"
 	if (optFiltSameCipherMatch) SCMstate = "checked"
@@ -1193,6 +1193,9 @@ function createFindMatchesMenu() {
 	o += '<div class="optionElement"><label class="chkLabel ciphCheckboxLabel2">Same Cipher Match<input type="checkbox" id="chkbox_SCM" onclick="conf_SCM()" '+SCMstate+'><span class="custChkBox"></span></label></div>'
 	o += '<div class="optionElement"><label class="chkLabel ciphCheckboxLabel2">Show Only Matching<input type="checkbox" id="chkbox_SOM" onclick="conf_SOM()" '+SOMstate+'><span class="custChkBox"></span></label></div>'
 	o += '<div class="optionElement"><label class="chkLabel ciphCheckboxLabel2">Numerology Mode<input type="checkbox" id="chkbox_NMD" onclick="conf_NMD()" '+NMDstate+'><span class="custChkBox"></span></label></div>'
+	// moved here from the display panel: it decides where a phrase lands in the
+	// table these options sort (specs/mobile-corner-and-placement.md)
+	o += '<div class="optionElement"><label class="chkLabel ciphCheckboxLabel2">New Phrases Go First<input type="checkbox" id="chkbox_NPGF" onclick="conf_NPGF()" '+NPGFstate+'><span class="custChkBox"></span></label></div>'
 
 	o += '<div class="aboutGroupLabel">Input</div>'
 	o += '<div class="enterAsWordsRow">'

@@ -809,6 +809,22 @@ body {
 	-ms-user-select: none;
 	user-select: none;
 }
+/* Phones lay the page out at 520px (viewport meta), where one corner icon per
+   side is no longer enough: the right corner holds #focusModeBtn and
+   #shareResultBtn (44px each, .6em in), and the left will hold the sliders
+   icon plus one more. Reserve two icons per side and tighten the tabs so the
+   row still fits in two lines - nothing may sit under a fixed corner icon
+   (specs/mobile-corner-and-placement.md). */
+@media (max-width: 911px) {
+	#calcOptionsPanel {
+		padding-left: calc(0.6em + 84px);
+		padding-right: calc(0.6em + 100px);
+	}
+	#calcOptionsPanel .dropbtn {
+		padding-left: 0.55em;
+		padding-right: 0.55em;
+	}
+}
 .ciphToggleContainer {
 	display: inline-block;
 	padding: 0.5em 0.5em 0.2em 0.5em;
