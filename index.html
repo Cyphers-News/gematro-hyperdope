@@ -24,7 +24,7 @@
      immediately instead of queueing behind four blocking script fetches -
      the scripts don't touch layout until later, but a <link> after them
      used to wait its turn anyway. -->
-<link rel="stylesheet" type="text/css" href="calc/styles.css?v=b0238d7e73412f74">
+<link rel="stylesheet" type="text/css" href="calc/styles.css?v=de03623553bfac78">
 <link rel="stylesheet" type="text/css" href="auth/auth.css?v=20260919a">
 <link rel="stylesheet" type="text/css" href="calc/master-decoder.css?v=20260919a">
 <link rel="stylesheet" type="text/css" href="calc/numogram.css?v=7732d8e4d96c6dac">
@@ -42,7 +42,7 @@
 <script src="lib/supabase.min.js?v=20260821q" defer></script>
 
 <script src="calc/gematria.js?v=15114877ebed" defer></script>
-<script src="calc/calc.js?v=31a771fa4b8e02a1" defer></script>
+<script src="calc/calc.js?v=8d95319815f6c3ef" defer></script>
 <script src="calc/init-variables.js?v=523c62790e487ab1" defer></script>
 <script src="calc/ciphers.js?v=b1b31db5872e" defer></script>
 
@@ -94,6 +94,12 @@ document.addEventListener('DOMContentLoaded', function () {
 		<path d="M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"></path>
 	</svg>
 </button>
+
+<!-- History selection launcher, beside the sliders icon. updateHistoryTable()
+     draws the button in here (empty while there is no history), so it is never
+     part of the results table people screenshot
+     (specs/mobile-corner-and-placement.md). -->
+<span id="histSelectCorner" class="histSelectCorner"></span>
 
 <!-- Mirrors #focusModeBtn on the opposite corner - opens a small panel
      choosing what Focus Mode shows besides the equation. -->

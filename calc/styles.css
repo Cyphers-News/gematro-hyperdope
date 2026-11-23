@@ -811,19 +811,18 @@ body {
 }
 /* Phones lay the page out at 520px (viewport meta), where one corner icon per
    side is no longer enough: the right corner holds #focusModeBtn and
-   #shareResultBtn (44px each, .6em in); the left holds only the sliders icon
-   (anything else on the left stacks below it, clear of the first row).
-   Reserve room for that, and tighten the tabs so Cyphers..Numogram still fit
-   the first line - nothing may sit under a fixed corner icon
+   #shareResultBtn (44px each, .6em in); the left holds the sliders icon and
+   the history select icon beside it, both 2.2em. Reserve room for those, and
+   tighten the tabs so Cyphers..Numogram still fit the first line - nothing may sit under a fixed corner icon
    (specs/mobile-corner-and-placement.md, net's mockup D). */
 @media (max-width: 911px) {
 	#calcOptionsPanel {
-		padding-left: calc(0.6em + 36px);
+		padding-left: calc(0.6em + 56px);
 		padding-right: calc(0.6em + 100px);
 	}
 	#calcOptionsPanel .dropbtn {
-		padding-left: 0.55em;
-		padding-right: 0.55em;
+		padding-left: 0.4em;
+		padding-right: 0.4em;
 	}
 }
 .ciphToggleContainer {
@@ -3417,6 +3416,24 @@ body.focusMode .focusModeBtn {
 	filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
 }
 .focusOptionsBtn svg { width: 65%; height: 65%; }
+/* History select launcher, directly right of the sliders icon and the same
+   size (net, specs/mobile-corner-and-placement.md). Same family of fixed
+   corner icons; hidden in Focus mode so clean screenshots never show it. */
+.histSelectCorner .histSelectModeBtn {
+	position: fixed;
+	top: 0.6em;
+	left: calc(0.6em + 2.2em + 2px);
+	z-index: 600;
+	width: 2.2em;
+	height: 2.2em;
+	margin: 0;
+	opacity: 0.85;
+	filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+}
+.histSelectCorner .histSelectModeBtn svg { width: 65%; height: 65%; }
+.histSelectCorner .histSelectModeBtn:hover,
+.histSelectCorner .histSelectModeBtnOn { opacity: 1; }
+body.focusMode .histSelectCorner { display: none; }
 .focusOptionsBtn:hover { opacity: 1; }
 body.focusMode .focusOptionsBtn { opacity: 0.85; }
 

@@ -11,8 +11,8 @@ status: accepted
 > **accepted:** 2026-11-22 by net (designated approver): "i approve the spec and
 > build" (spec and build approval). draft sha256
 > `bf55c102e7702e3c3b73fcd4c366a95e8e2db2443fcac1449a73d8a145208f17`.
-> change 2 (select icon) is HELD until colette accepts the decision-2
-> amendment; changes 1, 3 and 4 proceed.
+> change 2 (select icon) was held until colette accepted the decision-2
+> amendment: accepted 2026-11-22 by colette (owner): "that's fine!".
 > **amends:** `specs/calculator-history-batch-and-share-card.md` decision 2
 > (selection control placement) — needs colette's acceptance as that spec's
 > owner, in addition to net's approval.
@@ -116,4 +116,15 @@ risk: amber (ordinary UI; selection/removal logic untouched).
 - `tests/matches-menu.test.js` now covers the moved option (handler, order,
   restored value, not in the ⚙ panel); 4 of 5 tests fail on `22aa417`.
 - safety 55/55, full 166/166.
-- change 2 (select icon in the corner) not built: held for colette.
+- change 2 (2026-11-22, after colette's acceptance): the select launcher is
+  drawn into a fixed `#histSelectCorner` slot beside ⚙ (2.2em, same as ⚙);
+  the table header has none. headless chromium at 390/430/1024/1366px: the
+  slot is empty before any history; with history it sits at ⚙'s size beside
+  it; no nav tab under any corner icon; phones keep Cyphers..Numogram on row
+  1; clicking it enters selection mode (toolbar, row checkboxes,
+  aria-pressed=true) and again leaves it; hidden in Focus mode; no page
+  errors. `tests/history-batch.test.js` has a placement test (fails on
+  `e83c05f`). safety 55/55, full 167/167.
+- pre-existing, not in this slice: at 1024px the focus icon's 44px hit box
+  overlaps the highlight box corner by about 8×4px (identical on `22aa417`);
+  filed as a follow-up.

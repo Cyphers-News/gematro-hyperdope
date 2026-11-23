@@ -208,3 +208,20 @@ test('selection Escape and context-menu guards are present at the delegated even
   );
   assert.match(contextHandler, /histSelectionMode[^\n]*return false/);
 });
+
+test('the selection launcher sits in the top-left corner slot, not the table header', () => {
+  // specs/mobile-corner-and-placement.md amends decision 2: the launcher moved
+  // beside the sliders icon so screenshots of the results stay clean.
+  const table = functionSource(calcSource, 'updateHistoryTable');
+  const corner = functionSource(calcSource, 'histSelectCornerRender');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.doesNotMatch(table, /histSelectionModeButtonHtml\(\)/, 'no launcher in the header cell');
+  assert.match(table, /histSelectCornerRender\(false\)[\s\S]*?return[\s\S]*?histSelectCornerRender\(true\)/,
+    'empty with no history, drawn whenever the table is');
+  assert.match(corner, /getElementById\("histSelectCorner"\)/);
+  assert.match(corner, /histSelectionModeButtonHtml\(\)/, 'the same button, so pressed state and focus targets are unchanged');
+  assert.match(html, /<span id="histSelectCorner" class="histSelectCorner"><\/span>/);
+  assert.match(cssSource, /\.histSelectCorner \.histSelectModeBtn\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?left:\s*calc\(0\.6em \+ 2\.2em \+ 2px\);[\s\S]*?width:\s*2\.2em;[\s\S]*?height:\s*2\.2em;/,
+    'beside the sliders icon, the same size');
+  assert.match(cssSource, /body\.focusMode \.histSelectCorner\s*\{\s*display:\s*none;/, 'hidden in Focus mode');
+});

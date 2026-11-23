@@ -2308,6 +2308,16 @@ function histRemoveSelectedClick(btn) {
 	}
 }
 
+// The launcher lives in the fixed top-left slot beside the sliders icon
+// (#histSelectCorner, index.html), not in the table header, so the results
+// table stays clean in screenshots. Redrawn with the table so its pressed
+// state always matches histSelectionMode; empty while there is no history.
+function histSelectCornerRender(show) {
+	var slot = document.getElementById("histSelectCorner")
+	if (slot === null) return
+	slot.innerHTML = show ? histSelectionModeButtonHtml() : ""
+}
+
 function histSelectionModeButtonHtml() {
 	var pressed = histSelectionMode ? "true" : "false"
 	return '<button type="button" class="histSelectModeBtn'+(histSelectionMode ? ' histSelectModeBtnOn' : '')+'"'
@@ -2336,8 +2346,10 @@ function updateHistoryTable(hltBoolArr) {
 	if (sHistory.length == 0) {
 		histTable.innerHTML = ""
 		histSelectionReset(false)
+		histSelectCornerRender(false)
 		return
 	}
+	histSelectCornerRender(true)
 
 	prevPhrID = -1 // reset phrase selection
 	ms = ''
@@ -2395,8 +2407,7 @@ function updateHistoryTable(hltBoolArr) {
 			// header cell instead, not the corner.
 			var showClearAll = (xi === 0)
 			var clearAllDone = false
-			var selectModeBtn = (xi === 0) ? histSelectionModeButtonHtml() : ""
-			ms += '<tr class="cH histRow"><td class="mP" title="Click to name this table">'+selectModeBtn+'<span class="histCaptionText">'+escHtml(optHistTableCaption)+'</span></td>'
+			ms += '<tr class="cH histRow"><td class="mP" title="Click to name this table"><span class="histCaptionText">'+escHtml(optHistTableCaption)+'</span></td>'
 			for (z = 0; z < cipherList.length; z++) {
 				if (cipherList[z].enabled && ciphShown(cipherList[z].cipherName)) {
 					curCiphCol = (optColoredCiphers) ? 'color: hsl('+cipherList[z].H+' '+cipherList[z].S+'% '+cipherList[z].L+'% / 1);' : ''
