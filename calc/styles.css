@@ -811,13 +811,14 @@ body {
 }
 /* Phones lay the page out at 520px (viewport meta), where one corner icon per
    side is no longer enough: the right corner holds #focusModeBtn and
-   #shareResultBtn (44px each, .6em in), and the left will hold the sliders
-   icon plus one more. Reserve two icons per side and tighten the tabs so the
-   row still fits in two lines - nothing may sit under a fixed corner icon
-   (specs/mobile-corner-and-placement.md). */
+   #shareResultBtn (44px each, .6em in); the left holds only the sliders icon
+   (anything else on the left stacks below it, clear of the first row).
+   Reserve room for that, and tighten the tabs so Cyphers..Numogram still fit
+   the first line - nothing may sit under a fixed corner icon
+   (specs/mobile-corner-and-placement.md, net's mockup D). */
 @media (max-width: 911px) {
 	#calcOptionsPanel {
-		padding-left: calc(0.6em + 84px);
+		padding-left: calc(0.6em + 36px);
 		padding-right: calc(0.6em + 100px);
 	}
 	#calcOptionsPanel .dropbtn {

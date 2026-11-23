@@ -50,8 +50,10 @@ separate explicit "approved to build".
 ## changes
 
 1. **no clipping (D).** below the 911px breakpoint, the nav reserves room for
-   two corner icons on each side and tabs use tighter side padding. desktop
-   spacing unchanged except the left reservation for the new icon.
+   the two right-corner icons and the one left (sliders) icon, and tabs use
+   tighter side padding, so Cyphers, Matches, Features and Numogram stay on
+   the first row (net's mockup D, confirmed with her screenshot). desktop
+   spacing unchanged.
 2. **select icon in the top-left corner.** a fixed icon to the right of the ⚙
    display icon, same size/style family as ⚙, calling the same
    `histSelectionToggleMode`. the history header no longer shows it. the
@@ -69,7 +71,9 @@ separate explicit "approved to build".
   screenshots never show it; ⚙ and the right-corner icons behave as today.
 - when selection mode is on, the corner icon shows its "on" state (as the
   header button did); the toolbar stays above the history table.
-- on phones "Numogram" wraps to the second tab row (2 icons each side).
+- (superseded 2026-11-22: net wants Numogram on the first row, mockup D;
+  the corner select icon therefore stacks under ⚙ on phones — pending
+  net's pick and colette's acceptance.)
 
 ## change shape
 
@@ -99,8 +103,8 @@ risk: amber (ordinary UI; selection/removal logic untouched).
 
 - headless chromium, signed out: no nav tab box intersects `.focusOptionsBtn`,
   `#focusModeBtn` or `#shareResultBtn` at 390px and 430px phones (520px
-  layout), 1024px or 1366px. phones: two tab rows (Cyphers Matches Features /
-  Numogram Export About Matrix). signed-in row not checked (no account in the
+  layout), 1024px or 1366px. phones: two tab rows (Cyphers Matches Features
+  Numogram / Export About Matrix Login), matching net's mockup D. signed-in row not checked (no account in the
   sandbox): net's iphone check.
 - New Phrases Go First renders once, in Matches → Match after Numerology
   Mode; clicking its label toggles `optNewPhrasesGoFirst`. Ignore Comments
