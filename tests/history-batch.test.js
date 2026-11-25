@@ -225,3 +225,17 @@ test('the selection launcher sits in the top-left corner slot, not the table hea
     'beside the sliders icon, the same size');
   assert.match(cssSource, /body\.focusMode \.histSelectCorner\s*\{\s*display:\s*none;/, 'hidden in Focus mode');
 });
+
+test('every path that empties history without a redraw also clears the corner launcher', () => {
+  // updateHistoryTable() handles ordinary redraws; these three empty the table
+  // area directly, so each must clear #histSelectCorner itself.
+  const resetSource = fs.readFileSync(path.join(__dirname, '..', 'calc', 'reset-defaults.js'), 'utf8');
+  const clear = functionSource(calcSource, 'clearHistoryTable');
+  assert.match(clear, /histSelectCornerRender\(false\)/, 'Clear History');
+  const keys = functionSource(calcSource, 'phraseBoxKeypress');
+  assert.match(keys, /sHistory = \[\] \/\/ reinit[\s\S]{0,200}histSelectCornerRender\(false\)/, 'Delete on the last phrase');
+  assert.match(resetSource, /HistoryTableArea[\s\S]{0,200}histSelectCornerRender\(false\)/, 'Reset Settings to Default');
+  // and no other code empties the table area directly
+  const direct = (calcSource.match(/(?:tArea|histTable|getElementById\("HistoryTableArea"\))\.innerHTML = ""/g) || []).length;
+  assert.equal(direct, 3, 'calc.js: clearHistoryTable, Delete key, updateHistoryTable');
+});

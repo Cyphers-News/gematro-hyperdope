@@ -70,6 +70,7 @@ function resetCalcToDefaults(silent) {
 	// way the Clear History button does it.
 	var histArea = document.getElementById("HistoryTableArea")
 	if (histArea !== null) histArea.innerHTML = ""
+	if (typeof histSelectCornerRender === "function") histSelectCornerRender(false) // corner launcher too
 	if (typeof userHistory !== "undefined") userHistory = []
 	if (typeof userOpenCiphers !== "undefined") userOpenCiphers = []
 	if (typeof histDisplayOrder !== "undefined") histDisplayOrder = null // also drops hiddenCiphers

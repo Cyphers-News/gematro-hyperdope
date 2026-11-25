@@ -2020,6 +2020,8 @@ function clearHistoryTable() {
 	if (typeof userHistory !== "undefined" && Array.isArray(userHistory)) userHistory = []
 	var tArea = document.getElementById("HistoryTableArea")
 	if (tArea !== null) tArea.innerHTML = ""
+	// emptied without a table redraw, so the corner launcher is cleared here too
+	if (typeof histSelectCornerRender === "function") histSelectCornerRender(false)
 }
 
 // The phrase swarm is an explicit domain action. It used to occupy key code
@@ -2101,6 +2103,7 @@ function phraseBoxKeypress(e) { // run on each keystroke inside text box - onkey
 				sHistory = [] // reinit
 				tArea = document.getElementById("HistoryTableArea")
 				tArea.innerHTML = "" // clear table
+				if (typeof histSelectCornerRender === "function") histSelectCornerRender(false)
 			}
 			if (phrPos > -1) {
 				sHistory.splice(phrPos, 1) // if a match is found, delete entry
