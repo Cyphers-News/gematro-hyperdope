@@ -3165,7 +3165,11 @@ input[type=checkbox] {
 .focusModeBtn,
 .shareResultBtn {
 	position: fixed;
-	top: 0.6em;
+	/* The 44px touch target stays (batch/share spec decision 6), but its
+	   middle lines up with the 2.2em icons in the top-left corner
+	   (0.6em + 1.1em), so all four corner icons sit on one line
+	   (specs/mobile-corner-and-placement.md change 5). */
+	top: calc(0.6em + 1.1em - 22px);
 	z-index: 600;
 	box-sizing: border-box;
 	width: 44px;
@@ -3177,14 +3181,16 @@ input[type=checkbox] {
 	border: none;
 	color: var(--font-white-2);
 	cursor: pointer;
-	opacity: 0.55;
+	opacity: 0.85; /* same resting brightness as the top-left icons */
 	transition: opacity 0.2s ease, color 0.2s ease;
 	filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); /* keeps the glyph readable over light rain/backdrops, background stays transparent */
 }
 .focusModeBtn { right: calc(0.6em + 50px); }
 .shareResultBtn { right: 0.6em; }
-.focusModeBtn svg,
-.shareResultBtn svg { width: 24px; height: 24px; }
+/* Each glyph is sized so its drawn shape matches the top-left icons (the
+   share arrow is taller than the focus frame, hence the two sizes). */
+.focusModeBtn svg { width: 19px; height: 19px; }
+.shareResultBtn svg { width: 18px; height: 18px; }
 .focusModeBtn:hover,
 .shareResultBtn:hover { opacity: 1; }
 .focusModeBtn:focus-visible,
@@ -3415,7 +3421,7 @@ body.focusMode .focusModeBtn {
 	transition: opacity 0.2s ease, color 0.2s ease;
 	filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
 }
-.focusOptionsBtn svg { width: 65%; height: 65%; }
+.focusOptionsBtn svg { width: 86%; height: 86%; } /* sliders glyph is drawn small in its viewBox; enlarged to match the select icon */
 /* History select launcher, directly right of the sliders icon and the same
    size (net, specs/mobile-corner-and-placement.md). Same family of fixed
    corner icons; hidden in Focus mode so clean screenshots never show it. */

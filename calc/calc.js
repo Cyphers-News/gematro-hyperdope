@@ -997,9 +997,6 @@ function captionStartEdit(cell) {
 
 $(document).ready(function () {
 	$("body").on("click", ".mP", function (e) {
-		// The first corner cell also carries the history-selection launcher.
-		// Clicking the launcher is not an attempt to rename the caption.
-		if ($(e.target).closest(".histSelectModeBtn").length) return
 		captionStartEdit(this)
 	})
 })

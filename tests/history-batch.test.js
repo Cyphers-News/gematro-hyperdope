@@ -239,3 +239,24 @@ test('every path that empties history without a redraw also clears the corner la
   const direct = (calcSource.match(/(?:tArea|histTable|getElementById\("HistoryTableArea"\))\.innerHTML = ""/g) || []).length;
   assert.equal(direct, 3, 'calc.js: clearHistoryTable, Delete key, updateHistoryTable');
 });
+
+test('the four corner icons share one middle line and one resting brightness (change 5)', () => {
+  // Source check only: the measured render check (glyph sizes, middles, no
+  // overlaps) needs a browser and lives in the PR evidence.
+  const rule = (sel) => {
+    const m = cssSource.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}'));
+    assert.ok(m, sel); return m[1];
+  };
+  const right = rule('.focusModeBtn,\n.shareResultBtn');
+  const gear = rule('.focusOptionsBtn');
+  const select = rule('.histSelectCorner .histSelectModeBtn');
+  // right pair keeps its 44px touch target (batch/share decision 6) ...
+  assert.match(right, /width:\s*44px;[\s\S]*height:\s*44px;/);
+  // ... with its middle on the left pair's middle line (0.6em top + half of 2.2em)
+  assert.match(right, /top:\s*calc\(0\.6em \+ 1\.1em - 22px\);/);
+  for (const r of [gear, select]) {
+    assert.match(r, /top:\s*0\.6em;/);
+    assert.match(r, /height:\s*2\.2em;/);
+  }
+  for (const r of [right, gear, select]) assert.match(r, /opacity:\s*0\.85;/);
+});
