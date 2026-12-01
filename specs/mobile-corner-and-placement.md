@@ -13,6 +13,9 @@ status: accepted
 > `bf55c102e7702e3c3b73fcd4c366a95e8e2db2443fcac1449a73d8a145208f17`.
 > change 2 (select icon) was held until colette accepted the decision-2
 > amendment: accepted 2026-11-22 by colette (owner): "that's fine!".
+> **rev 2 (change 5) accepted:** 2026-11-30 by net (designated approver): "i
+> approve the spec" / "i approve the build" (spec and build approval). draft
+> sha256 `6751181acbcc6422d030d82a5a5511bfc7334a087f4a905cd65f2d9152c78e93`.
 > **amends:** `specs/calculator-history-batch-and-share-card.md` decision 2
 > (selection control placement) — needs colette's acceptance as that spec's
 > owner, in addition to net's approval.
@@ -30,6 +33,11 @@ separate explicit "approved to build".
    the select and delete to the right of the display icon".
 3. "move new phrases go first … under Match drop down under [numerology
    mode]; can keep ignore comments where it is" (confirmed).
+4. (rev 2, 2026-11-30) "i think the top left and top right's buttons need to
+   all be the same size and on the exact same height on the page so may we
+   resize and align both desktop and mobile so its consistent" -> picks: all
+   small (match the left), same brightness, add to this PR, keep the right
+   pair's big tap areas (A).
 
 ## grounded facts
 
@@ -68,6 +76,16 @@ separate explicit "approved to build".
    panel, which keeps its "Phrases" heading for it.
 4. quick guide text that names these places is updated; changed assets get
    fresh cache keys.
+5. **(rev 2) the four corner icons match.** ⚙, the select icon, Focus and
+   Share are drawn the same visible size (the select icon's size, about
+   15px of glyph) and their middles sit on one line (within 1px), on phones
+   (520px layout) and desktop. all four rest at the same brightness (the left
+   pair's 85%) and go full brightness on hover. the right pair keep their 44px
+   touch targets (batch/share decision 6, unchanged), shifted up so their
+   middles line up with the left pair; so they stay further apart than the
+   left pair (net: "A"). the ⚙ glyph is enlarged to match; ⚙'s and the select
+   icon's boxes and positions are unchanged. Focus mode's "on" colour is
+   unchanged.
 
 ## my decisions (daskala) for review
 
@@ -78,6 +96,11 @@ separate explicit "approved to build".
 - (resolved 2026-11-22: icon beside ⚙ at ⚙'s size; tighter phone tabs keep
   Numogram on row 1. tap target is ⚙-sized, below the 44px guideline, as ⚙
   already is.)
+
+- (rev 2) "same size" is judged on the drawn glyph (measured ink), not the
+  box: boxes differ by design (2.2em left, 44px right). glyph sizes are tuned
+  by render until the measured ink matches within 1.5px.
+- (rev 2) resting brightness 85% for all four; the right pair were 55%.
 
 ## change shape
 
@@ -100,6 +123,9 @@ risk: amber (ordinary UI; selection/removal logic untouched).
   selection mode and is hidden in Focus mode;
 - New Phrases Go First appears once, under Matches → Match, and still toggles
   `optNewPhrasesGoFirst`; Ignore Comments still in the ⚙ panel;
+- (rev 2) a render check at 520px and 1366px measures each icon's drawn glyph:
+  sizes within 1.5px of each other, middles within 1px; right touch targets
+  still 44x44; no nav tab or input under any icon; same resting opacity;
 - `bash scripts/test-local.sh safety` and `full` pass; one diff review; colette
   reviews the PR.
 
