@@ -44,6 +44,7 @@ function toggleProfileMenu() {
 	} else {
 		document.getElementById("profileMenuArea").innerHTML = ""
 		profileMenuOpened = false
+		profileResetLeaderboardPages()
 	}
 }
 
@@ -67,6 +68,7 @@ function renderProfilePanel() {
 	o += '<input class="closeMenuBtn" type="button" value="&#215;" onclick="closeAllOpenedMenus()">'
 
 	if (typeof authUser === "undefined" || authUser === null) {
+		profileResetLeaderboardPages()
 		o += '<div class="profileSignedOut">'
 		o += '<div class="profileSignedOutTitle">Sign in to use your profile &mdash; it\'s <span class="authFree">FREE</span></div>'
 		o += '<div class="profileSignedOutText">Saved entries, submissions and the leaderboard need an account. '
@@ -740,6 +742,7 @@ function profileSubmit(phrase, rowId) {
 	var sel = (rowId !== undefined) ? document.getElementById("ciph_" + rowId) : null
 	var cipherName = (sel !== null) ? sel.value : undefined
 	submissionSubmit(phrase, cipherName).then(function () {
+		profileResetLeaderboardPages()
 		displayCalcNotification("Submitted to the leaderboard", 1800)
 		renderProfileEntries()
 	}).catch(function (err) {
@@ -936,6 +939,7 @@ function renderProfileSubmissions() {
 
 function profileWithdraw(id) {
 	submissionWithdraw(id).then(function () {
+		profileResetLeaderboardPages()
 		displayCalcNotification("Withdrawn from the leaderboard", 1800)
 		renderProfileEntries()
 	}).catch(function (err) { profileBody(profileErr(err)) })
@@ -944,9 +948,9 @@ function profileWithdraw(id) {
 // ---- leaderboard --------------------------------------------------------
 //
 // Four views behind one toggle: who has published the most (the ranking, the
-// original view, about contributors), and three phrase rankings - one per
-// reaction - each independently switchable between newest-first and
-// highest-count-first. "Popular" (combined engagement across all three
+// original view, about contributors), the New archive, and four phrase
+// rankings - one per reaction - each independently switchable among the
+// four server-owned orders. "Popular" (combined engagement across all four
 // reactions) lives only as a filter option on a contributor's own phrase
 // list (profileFilterOptions below), not as a Leaders tab of its own.
 
@@ -966,12 +970,283 @@ function profilePhraseRankTab(id) {
 	return null
 }
 
+var profilePageCache = {}
+var profileActivePageKey = null
+var profilePageRequestSeq = 0
+
+function profileNewPageState(key) {
+	return {
+		key: key, kind: null, mode: null, reaction: null, userId: null, name: null,
+		pageSize: 40, rows: [], seen: {}, cursor: null, snapshot: null,
+		total: 0, hasMore: false, phase: "unloaded", error: null,
+		generation: 0, request: 0, stale: false, scrollTop: 0,
+		announcement: "", lastAdded: [], lastGroup: null, retryReset: false
+	}
+}
+
+function profilePageState(key) {
+	if (!profilePageCache[key]) profilePageCache[key] = profileNewPageState(key)
+	return profilePageCache[key]
+}
+
+function profileResetLeaderboardPages() {
+	Object.keys(profilePageCache).forEach(function (key) { profilePageCache[key].generation++ })
+	profilePageCache = {}
+	profileActivePageKey = null
+	profilePageRequestSeq++
+	profileContribOpen = null
+	profileContribReactions = {}
+	profileReactionOverrides = {}
+	profileReactionWriteGeneration++
+}
+
+function profileAuthActorChanged() {
+	profileResetLeaderboardPages()
+	if (profileMenuOpened) renderProfilePanel()
+}
+
+function profileRowId(row) {
+	return String(row.submission_id || row.id || row.user_id || "")
+}
+
+function profileApplyPage(state, page, generation) {
+	if (generation !== state.generation) return false
+	var incoming = (page && Array.isArray(page.rows)) ? page.rows : []
+	state.lastAdded = []
+	incoming.forEach(function (row) {
+		var id = profileRowId(row)
+		if (id === "" || state.seen[id]) return
+		state.seen[id] = true
+		state.rows.push(row)
+		state.lastAdded.push(row)
+	})
+	state.total = Math.max(0, Number(page && page.total_count) || 0)
+	state.cursor = page ? (page.next_cursor || null) : null
+	state.snapshot = page ? (page.snapshot_at || state.snapshot) : state.snapshot
+	state.hasMore = !!(page && page.has_more && state.cursor)
+	state.phase = state.rows.length === 0 ? "empty" : (state.hasMore ? "ready" : "complete")
+	state.error = null
+	state.stale = false
+	return true
+}
+
+function profileLeaderboardState() {
+	var tab = profilePhraseRankTab(profileLeaderboardView)
+	var key, state
+	if (tab) {
+		key = "reaction:" + tab[1] + ":" + profilePhraseRankMode
+		state = profilePageState(key)
+		state.kind = "reaction"; state.reaction = tab[1]; state.mode = profilePhraseRankMode; state.pageSize = 40
+	} else if (profileLeaderboardView === "new") {
+		key = "new"
+		state = profilePageState(key)
+		state.kind = "new"; state.pageSize = 40
+	} else {
+		key = "ranking"
+		state = profilePageState(key)
+		state.kind = "ranking"; state.pageSize = 25
+	}
+	return state
+}
+
+function profileContributorState(userId, name) {
+	var key = "contributor:" + userId + ":" + profileContribSort
+	var state = profilePageState(key)
+	state.kind = "contributor"; state.userId = userId; state.name = name
+	state.mode = profileContribSort; state.pageSize = 40
+	return state
+}
+
+function profilePageFetch(state, cursor) {
+	if (state.kind === "ranking") return leaderboardTopPage(cursor, state.pageSize)
+	if (state.kind === "new") return newestPhrasesPage(cursor, state.pageSize)
+	if (state.kind === "reaction") return phrasesByReactionPage(state.reaction, state.mode, cursor, state.pageSize)
+	return contributorPhrasesPage(state.userId, state.mode, cursor, state.pageSize)
+}
+
+function profileIngestRowReactions(rows) {
+	;(rows || []).forEach(function (row) {
+		var id = profileRowId(row)
+		if (!row || !row.submission_id) return
+		var next = { mine: {} }
+		;["heart", "like", "laugh", "ccru"].forEach(function (type) {
+			var count = Number(row[type + "_count"]) || 0
+			var mine = !!row[type + "_mine"]
+			var override = profileReactionOverrides[id] && profileReactionOverrides[id][type]
+			if (override && mine !== override.mine) count = Math.max(0, count + (override.mine ? 1 : -1))
+			next[type] = count
+			next.mine[type] = override ? override.mine : mine
+		})
+		profileContribReactions[id] = next
+	})
+}
+
+function profileLoadPage(state, reset) {
+	if (!state || state.phase === "loading-first" || state.phase === "loading-more" || state.phase === "refreshing") return
+	var refreshing = !!(reset && state.rows.length)
+	if (reset) {
+		state.generation++
+		if (!refreshing) {
+			state.rows = []; state.seen = {}; state.cursor = null; state.snapshot = null
+			state.total = 0; state.hasMore = false; state.stale = false
+			state.lastGroup = null
+		}
+		state.error = null
+	}
+	var first = state.rows.length === 0
+	var generation = state.generation
+	var request = ++profilePageRequestSeq
+	var cursor = reset || first ? null : state.cursor
+	state.request = request
+	state.phase = refreshing ? "refreshing" : (first ? "loading-first" : "loading-more")
+	state.retryReset = false
+	state.announcement = ""
+	if (profilePageVisible(state)) {
+		if (first) profileRenderPageState(state)
+		else profileRenderPager(state)
+	}
+
+	profilePageFetch(state, cursor).then(function (page) {
+		if (state.request !== request || state.generation !== generation) return
+		if (refreshing) {
+			state.rows = []; state.seen = {}; state.cursor = null; state.snapshot = null
+			state.total = 0; state.hasMore = false; state.lastGroup = null
+		}
+		var before = state.rows.length
+		if (!profileApplyPage(state, page, generation)) return
+		profileIngestRowReactions(state.lastAdded)
+		var added = state.rows.length - before
+		state.announcement = refreshing
+			? "Ranking refreshed; showing " + state.rows.length + " of " + state.total
+			: added > 0
+			? added + " more " + profilePageNoun(state, added) + " loaded; showing " + state.rows.length + " of " + state.total
+			: state.hasMore
+				? "No unseen " + profilePageNoun(state, 2) + " on this page; showing " + state.rows.length + " of " + state.total
+				: "All " + state.total + " " + profilePageNoun(state, state.total) + " shown"
+		if (!profilePageVisible(state)) return
+		if (refreshing) profileRenderPageState(state)
+		else if (!first && added > 0) {
+			profileAppendPageRows(state, state.lastAdded)
+			profileRenderPager(state)
+		} else profileRenderPageState(state)
+	}).catch(function (err) {
+		if (state.request !== request || state.generation !== generation) return
+		state.phase = "retry"
+		state.error = err
+		state.retryReset = !!reset
+		state.announcement = refreshing
+			? "Could not refresh. The rows already shown are unchanged."
+			: "Could not load more. The rows already shown are unchanged."
+		if (!profilePageVisible(state)) return
+		if (state.rows.length) profileRenderPager(state)
+		else profileRenderPageState(state)
+	})
+}
+
+function profilePageNoun(state, count) {
+	var singular = state.kind === "ranking" ? "contributor" : "phrase"
+	return singular + (count === 1 ? "" : "s")
+}
+
+function profilePageDomKey(state) {
+	return state.key.replace(/[^a-zA-Z0-9_-]/g, "-")
+}
+
+function profilePageVisible(state) {
+	if (!state) return false
+	if (state.kind === "contributor") {
+		var activeContributorKey = "contributor:" + profileContribOpen + ":" + profileContribSort
+		return state.key === activeContributorKey && profilePageCache[state.key] === state && document.getElementById("profileContributor") !== null
+	}
+	return profileLeaderboardState().key === state.key && profilePageCache[state.key] === state && document.getElementById("profileLeaderboardBody") !== null
+}
+
+function profileRememberPageScroll() {
+	var state = profilePageCache[profileActivePageKey]
+	profileRememberStateScroll(state)
+}
+
+function profileRememberStateScroll(state) {
+	var scroller = state ? document.getElementById("profilePageScroll-"+profilePageDomKey(state)) : null
+	if (state && scroller) state.scrollTop = scroller.scrollTop
+}
+
+function profileRestorePageScroll(state) {
+	var scroller = document.getElementById("profilePageScroll-"+profilePageDomKey(state))
+	if (scroller) scroller.scrollTop = state.scrollTop || 0
+}
+
+function profileLoadMoreKey(key, event) {
+	if (event) event.preventDefault()
+	var state = profilePageCache[key]
+	if (!state || state.phase === "loading-first" || state.phase === "loading-more" || state.phase === "refreshing" || state.phase === "complete" || state.phase === "empty") return
+	profileActivePageKey = key
+	if (state.retryReset || state.stale || state.phase === "stale") {
+		profileRememberStateScroll(state)
+		profileLoadPage(state, true)
+	} else profileLoadPage(state, false)
+}
+
+function profilePagerLabel(state) {
+	if (state.phase === "loading-first" || state.phase === "loading-more" || state.phase === "refreshing") return "Loading…"
+	if (state.phase === "retry") return state.retryReset ? "Retry refresh" : "Retry load " + state.pageSize + " more"
+	if (state.stale || state.phase === "stale") return "Refresh ranking"
+	if (!state.hasMore) return "All " + state.total + " " + profilePageNoun(state, state.total) + " shown"
+	return "Load " + state.pageSize + " more"
+}
+
+function profilePagerDisabled(state) {
+	return state.phase === "loading-first" || state.phase === "loading-more" || state.phase === "refreshing" || state.phase === "complete" || state.phase === "empty"
+}
+
+function profilePagerHtml(state) {
+	var disabled = profilePagerDisabled(state)
+	var dom = profilePageDomKey(state)
+	return '<div class="profilePagePager">'
+		+ '<span class="profilePageCount" id="profilePageCount-'+dom+'">Showing '+state.rows.length+' of '+state.total+' '+profilePageNoun(state, state.total)+'</span>'
+		+ '<button type="button" class="profilePageMore" id="profilePageMore-'+dom+'" aria-disabled="'+(disabled ? 'true' : 'false')+'" onclick="profileLoadMoreKey(&quot;'+authEscJs(state.key)+'&quot;,event)">'+authEsc(profilePagerLabel(state))+'</button>'
+		+ '<span class="profilePageStatus" id="profilePageStatus-'+dom+'" role="status" aria-live="polite">'+authEsc(state.announcement || "")+'</span>'
+		+ '</div>'
+}
+
+function profileRenderPager(state) {
+	var dom = profilePageDomKey(state)
+	var count = document.getElementById("profilePageCount-"+dom)
+	var button = document.getElementById("profilePageMore-"+dom)
+	var status = document.getElementById("profilePageStatus-"+dom)
+	if (count) count.textContent = "Showing " + state.rows.length + " of " + state.total + " " + profilePageNoun(state, state.total)
+	if (button) {
+		button.textContent = profilePagerLabel(state)
+		button.setAttribute("aria-disabled", profilePagerDisabled(state) ? "true" : "false")
+	}
+	if (status) status.textContent = state.announcement || ""
+}
+
+function profilePlaceNode(parent, node, before) {
+	if (typeof parent.moveBefore === "function") parent.moveBefore(node, before || null)
+	else parent.insertBefore(node, before || null)
+}
+
+function profileFocusedDescendantId(host) {
+	var active = document.activeElement
+	return host && active && active.id && host.contains(active) ? active.id : null
+}
+
+function profileRestoreFocusId(id) {
+	if (!id) return
+	var node = document.getElementById(id)
+	if (!node || typeof node.focus !== "function") return
+	try { node.focus({ preventScroll: true }) } catch (e) { node.focus() }
+}
+
 function profileSetLeaderboardView(v) {
+	profileRememberPageScroll()
 	profileLeaderboardView = v
 	renderProfileLeaderboard()
 }
 
 function profileSetPhraseRankMode(m) {
+	profileRememberPageScroll()
 	profilePhraseRankMode = m
 	renderProfileLeaderboard()
 }
@@ -998,7 +1273,7 @@ function profileRankModesHtml(activeTab) {
 	o += '<span class="profileRankModes4Thumb" style="transform:translateX('+(idx * 100)+'%)"></span>'
 	modes.forEach(function (m) {
 		var on = m[0] === profilePhraseRankMode
-		o += '<button class="profileRankModes4Opt'+(on ? ' profileRankModes4OptOn' : '')+'" aria-label="Order by '+m[2]+(on ? ', active' : '')+'" onclick="profileSetPhraseRankMode(&quot;'+m[0]+'&quot;)">'
+		o += '<button type="button" class="profileRankModes4Opt'+(on ? ' profileRankModes4OptOn' : '')+'" aria-label="Order by '+m[2]+(on ? ', active' : '')+'" aria-pressed="'+(on ? 'true' : 'false')+'" onclick="profileSetPhraseRankMode(&quot;'+m[0]+'&quot;)">'
 		o += m[1]+' '+m[2]+'</button>'
 	})
 	o += '</div></div>'
@@ -1013,92 +1288,120 @@ function renderProfileLeaderboard() {
 	// race and paint stale data into the one you are looking at now.
 	profileRenderSeq++
 	var tok = profileRenderSeq
-	var o = '<div class="profileViewToggle">'
-	o += '<button class="profileMiniBtn'+(profileLeaderboardView === "ranking" ? ' profileMiniBtnOn' : '')+'" onclick="profileSetLeaderboardView(&quot;ranking&quot;)">&#127942; Leaderboard</button>'
-	o += '<button class="profileMiniBtn'+(profileLeaderboardView === "new" ? ' profileMiniBtnOn' : '')+'" onclick="profileSetLeaderboardView(&quot;new&quot;)">&#127381; New</button>'
+	var o = '<div class="profileViewToggle" role="group" aria-label="Leaderboard view">'
+	o += '<button type="button" class="profileMiniBtn'+(profileLeaderboardView === "ranking" ? ' profileMiniBtnOn' : '')+'" aria-pressed="'+(profileLeaderboardView === "ranking" ? 'true' : 'false')+'" onclick="profileSetLeaderboardView(&quot;ranking&quot;)">&#127942; Leaderboard</button>'
+	o += '<button type="button" class="profileMiniBtn'+(profileLeaderboardView === "new" ? ' profileMiniBtnOn' : '')+'" aria-pressed="'+(profileLeaderboardView === "new" ? 'true' : 'false')+'" onclick="profileSetLeaderboardView(&quot;new&quot;)">&#127381; New</button>'
 	PHRASE_RANK_TABS.forEach(function (t) {
-		o += '<button class="profileMiniBtn'+(profileLeaderboardView === t[0] ? ' profileMiniBtnOn' : '')+'" onclick="profileSetLeaderboardView(&quot;'+t[0]+'&quot;)">'+t[2]+' '+t[3]+'</button>'
+		o += '<button type="button" class="profileMiniBtn'+(profileLeaderboardView === t[0] ? ' profileMiniBtnOn' : '')+'" aria-pressed="'+(profileLeaderboardView === t[0] ? 'true' : 'false')+'" onclick="profileSetLeaderboardView(&quot;'+t[0]+'&quot;)">'+t[2]+' '+t[3]+'</button>'
 	})
 	o += '</div>'
 
 	var activeTab = profilePhraseRankTab(profileLeaderboardView)
 	if (activeTab) o += profileRankModesHtml(activeTab)
 
-	o += '<div id="profileLeaderboardBody"><div class="profileLoading">Loading…</div></div>'
+	o += '<div id="profileLeaderboardBody"></div>'
 	profileBody(o, tok)
-	profileContribOpen = null // whichever view was open before, its panel is gone with it
-
-	if (activeTab) renderProfilePhraseRankBody(tok, activeTab)
-	else if (profileLeaderboardView === "new") renderProfileNewBody(tok)
-	else renderProfileRankingBody(tok)
+	var state = profileLeaderboardState()
+	profileActivePageKey = state.key
+	profileIngestRowReactions(state.rows)
+	if (state.phase === "unloaded") profileLoadPage(state, true)
+	else profileRenderPageState(state)
 }
 
-function renderProfileRankingBody(tok) {
-	leaderboardTop(25).then(function (rows) {
-		var host = document.getElementById("profileLeaderboardBody")
-		if (host === null || tok !== profileRenderSeq) return
-		var o = ''
-		o += '<div class="profileNote">Ranked by phrases published &mdash; names only, never email.</div>'
-		if (rows.length === 0) {
-			o += '<div class="profileNote">Nobody has published a phrase yet. Be the first.</div>'
-			host.innerHTML = o; return
-		}
-		o += '<div class="profileList">'
-		rows.forEach(function (r, i) {
-			var av = r.avatar
-				? '<img class="profileLbAvatar" src="'+authEsc(r.avatar)+'" alt="">'
-				: '<span class="profileLbAvatar profileLbFallback">'+authEsc(String(r.display_name).charAt(0).toUpperCase())+'</span>'
-			// top three get a metal. Only the first three, and only when they have
-			// actually published something - a podium in a list of one is a joke.
-			var podium = (i < 3 && rows.length > 1) ? ' frPodium' + (i + 1) : ''
-			var medal = ['&#129351;', '&#129352;', '&#129353;'][i] || ''
-			o += '<div class="profileRow profileLbRow'+podium+'" data-uid="'+r.user_id+'" onclick="profileShowContributor(&quot;'+r.user_id+'&quot;, &quot;'+authEscJs(r.display_name)+'&quot;)">'
-			o += '<span class="profileLbRank">'+(podium ? medal : (i+1))+'</span>'
-			o += av
-			o += '<span class="profileRowPhrase">'+authEsc(r.display_name)+frAdminBadge(r.user_id)+'</span>'
-			o += '<span class="profileRowActions"><span class="profileBadge">'+r.submissions+'</span></span>'
-			o += '</div>'
-		})
-		o += '</div>'
-		o += '<div id="profileContributor"></div>'
-		host.innerHTML = o
-	}).catch(function (err) {
-		var host = document.getElementById("profileLeaderboardBody")
-		if (host !== null && tok === profileRenderSeq) host.innerHTML = profileErr(err)
+function profileRankingRowHtml(r) {
+	var av = r.avatar
+		? '<img class="profileLbAvatar" src="'+authEsc(r.avatar)+'" alt="">'
+		: '<span class="profileLbAvatar profileLbFallback">'+authEsc(String(r.display_name).charAt(0).toUpperCase())+'</span>'
+	var rank = Number(r.rank) || 0
+	var podium = (rank > 0 && rank < 4 && Number(r.submissions) > 0) ? ' frPodium' + rank : ''
+	var medal = ['&#129351;', '&#129352;', '&#129353;'][rank - 1] || rank
+	var o = '<div class="profileRow profileLbRow'+podium+'" data-page-row="'+r.user_id+'" data-uid="'+r.user_id+'" onclick="profileShowContributor(&quot;'+r.user_id+'&quot;, &quot;'+authEscJs(r.display_name)+'&quot;)">'
+	o += '<span class="profileLbRank">'+medal+'</span>'+av
+	o += '<span class="profileRowPhrase">'+authEsc(r.display_name)+frAdminBadge(r.user_id)+'</span>'
+	o += '<span class="profileRowActions"><span class="profileBadge">'+r.submissions+'</span></span></div>'
+	return o
+}
+
+function profilePageRowHtml(state, row) {
+	if (state.kind === "ranking") return profileRankingRowHtml(row)
+	var sub
+	if (state.kind === "new") sub = 'by '+authEsc(row.contributor_name)+' &middot; '+frWhen(row.created_at)
+	else if (state.kind === "reaction") sub = 'by '+authEsc(row.contributor_name)+' &middot; '+frWhen(row.last_reacted_at)
+	else sub = 'Published '+frWhen(row.created_at)
+	return profilePhraseRowHtml({
+		id: row.submission_id || row.id, phrase: row.phrase, cipher: row.cipher, value: row.value,
+		sub: sub, rank: state.kind === "reaction" && state.mode === "top" ? row.rank : null
 	})
 }
 
-// Every submission, across every contributor, newest first - no reaction
-// required, unlike the four ranking tabs below. The point is to see what
-// just landed and react to it, so there is no ranking-mode control here
-// either, just the list.
-function renderProfileNewBody(tok) {
-	newestPhrases(40).then(function (rows) {
-		var host = document.getElementById("profileLeaderboardBody")
-		if (host === null || tok !== profileRenderSeq) return
-		var o = ''
-		o += '<div class="profileNote">Community support can nominate a phrase for database review. The author\'s own reactions do not count; an admin makes the final decision.</div>'
-		if (rows.length === 0) {
-			o += '<div class="profileNote">Nobody has published a phrase yet. Be the first, over on Saved.</div>'
-			host.innerHTML = o; return
+function profilePageRowsHtml(state, rows, resetGroups) {
+	var o = ''
+	if (resetGroups) state.lastGroup = null
+	;(rows || []).forEach(function (row) {
+		if (state.kind === "contributor") {
+			var g = profileContribGroupOf(row)
+			if (g !== null && g !== state.lastGroup) {
+				o += '<div class="phraseListGroup" data-page-group="'+authEsc(g)+'">'+authEsc(g)+'</div>'
+				state.lastGroup = g
+			}
 		}
-		return phraseReactionCounts(rows.map(function (r) { return r.submission_id })).then(function (reactions) {
-			if (host === null || tok !== profileRenderSeq) return
-			profileContribReactions = reactions
-			o += '<div class="phraseListScroll"><div class="phraseList">'
-			rows.forEach(function (r) {
-				o += profilePhraseRowHtml({
-					id: r.submission_id, phrase: r.phrase, cipher: r.cipher, value: r.value,
-					sub: 'by '+authEsc(r.contributor_name)+' &middot; '+frWhen(r.created_at)
-				})
-			})
-			o += '</div></div>'
-			host.innerHTML = o
-		})
-	}).catch(function (err) {
-		var host = document.getElementById("profileLeaderboardBody")
-		if (host !== null && tok === profileRenderSeq) host.innerHTML = profileErr(err)
+		o += profilePageRowHtml(state, row)
 	})
+	return o
+}
+
+function profileAppendPageRows(state, rows) {
+	var list = document.getElementById("profilePageList-"+profilePageDomKey(state))
+	if (!list || !rows || !rows.length) return
+	var holder = document.createElement("div")
+	holder.innerHTML = profilePageRowsHtml(state, rows, false)
+	while (holder.firstChild) profilePlaceNode(list, holder.firstChild, null)
+}
+
+function profileRenderPageState(state) {
+	var host = state.kind === "contributor"
+		? document.getElementById("profileContributor")
+		: document.getElementById("profileLeaderboardBody")
+	if (host === null) return
+	var focusId = profileFocusedDescendantId(host)
+	var o = ''
+	if (state.kind === "ranking") o += '<div class="profileNote">Ranked by phrases published &mdash; names only, never email.</div>'
+	else if (state.kind === "new") o += '<div class="profileNote">Community support can nominate a phrase for database review. The author\'s own reactions do not count; an admin makes the final decision.</div>'
+	else if (state.kind === "reaction") o += '<div class="profileNote">React with 🔥 💚 😂 or 📖 to nominate a phrase for the database. An admin makes the final decision.</div>'
+
+	if (state.kind === "contributor") o += profileContributorHeadingHtml(state)
+	if (state.phase === "loading-first") {
+		o += '<div class="profileLoading">Loading…</div>'
+		host.innerHTML = state.kind === "contributor" ? '<div class="profileContribBox">'+o+'</div>' : o
+		profileRestoreFocusId(focusId)
+		return
+	}
+	if (state.phase === "retry" && state.rows.length === 0) o += profileErr(state.error)
+
+	if (state.rows.length === 0 && state.phase !== "retry") {
+		if (state.kind === "ranking") o += '<div class="profileNote">Nobody has published a phrase yet. Be the first.</div>'
+		else if (state.kind === "new") o += '<div class="profileNote">Nobody has published a phrase yet. Be the first, over on Saved.</div>'
+		else if (state.kind === "reaction") {
+			var tab = profilePhraseRankTab(profileLeaderboardView)
+			o += '<div class="profileNote">'+PHRASE_RANK_EMPTY[tab ? tab[0] : "trending"]+'</div>'
+		} else o += '<div class="profileNote">Nothing to show.</div>'
+	}
+
+	var listClass = state.kind === "contributor" ? 'phraseList phraseListBoxed' : (state.kind === "ranking" ? 'profileList' : 'phraseList')
+	var scrollClass = (state.kind === "new" || state.kind === "contributor") ? 'phraseListScroll' : 'profilePageSurface'
+	var dom = profilePageDomKey(state)
+	o += '<div id="profilePageScroll-'+dom+'" class="'+scrollClass+'"><div id="profilePageList-'+dom+'" class="'+listClass+'">'
+	o += profilePageRowsHtml(state, state.rows, true)
+	o += '</div></div>'
+	if (state.kind === "ranking") o += '<div id="profileContributor"></div>'
+	o += profilePagerHtml(state)
+	host.innerHTML = state.kind === "contributor" ? '<div class="profileContribBox">'+o+'</div>' : o
+	profileRestorePageScroll(state)
+	profileRestoreFocusId(focusId)
+	profileMarkOpenContributor()
+	if (state.kind === "ranking" && profileContribOpen !== null) {
+		profileRenderContributorList()
+	}
 }
 
 var PHRASE_RANK_EMPTY = {
@@ -1108,57 +1411,25 @@ var PHRASE_RANK_EMPTY = {
 	ccru:     'No CCRU phrases have been nominated yet. Be the first to react with 📖.'
 }
 
-// One phrase-ranking tab (trending/loved/funny/ccru) - phrases_by_reaction
-// (Supabase RPC) does the per-reaction-type aggregation and ordering
-// server-side, since pulling every submission client-side to sort it would
-// not scale. Reuses phraseReactionCounts for the interactive per-viewer
-// state (phrases_by_reaction only returns the one type's total, not "did I
-// react" for all three) - the same call renderProfileRankingBody and
-// profileShowContributor already make, so a reaction cast here, on the
-// Leaderboard, or in a contributor's own list all read and write the same
-// counts.
-function renderProfilePhraseRankBody(tok, tab) {
-	var viewId = tab[0], reactionType = tab[1], icon = tab[2]
-	var label = REACTION_KINDS[reactionType].label
-	phrasesByReaction(reactionType, profilePhraseRankMode, 40).then(function (rows) {
-		var host = document.getElementById("profileLeaderboardBody")
-		if (host === null || tok !== profileRenderSeq) return
-		var o = ''
-		o += '<div class="profileNote">React with 🔥 💚 😂 or 📖 to nominate a phrase for the database. An admin makes the final decision.</div>'
-		if (rows.length === 0) {
-			o += '<div class="profileNote">'+PHRASE_RANK_EMPTY[viewId]+'</div>'
-			host.innerHTML = o; return
-		}
-		return phraseReactionCounts(rows.map(function (r) { return r.submission_id })).then(function (reactions) {
-			if (host === null || tok !== profileRenderSeq) return
-			profileContribReactions = reactions
-			o += '<div class="phraseList">'
-			rows.forEach(function (r, i) {
-				var sub = 'by '+authEsc(r.contributor_name)+' &middot; '+frWhen(r.last_reacted_at)
-				o += profilePhraseRowHtml({
-					id: r.submission_id, phrase: r.phrase, cipher: r.cipher, value: r.value,
-					sub: sub,
-					// a rank number means "best of all time" - in newest-first
-					// order it would just be a count of rows, not a ranking, so
-					// it only shows in the all-time toggle
-					rank: profilePhraseRankMode === "top" ? (i + 1) : null
-				})
-			})
-			o += '</div>'
-			host.innerHTML = o
-		})
-	}).catch(function (err) {
-		var host = document.getElementById("profileLeaderboardBody")
-		if (host !== null && tok === profileRenderSeq) host.innerHTML = profileErr(err)
-	})
-}
-
 // Whose submissions are showing, so the same name can close them again.
 var profileContribOpen = null
 
 // submission id -> {heart, like, laugh, mine} - fetched once when a
 // contributor's list opens, patched in place as reactions are toggled
 var profileContribReactions = {}
+
+// A page snapshot may finish after this member has already changed a reaction
+// in another view. Keep the member's confirmed/optimistic held state as a
+// local overlay, and merge it into later snapshot rows rather than allowing a
+// stale page to decide whether the next click is an add or a removal.
+var profileReactionOverrides = {}
+
+// One write at a time per phrase/reaction pair. The button can still be
+// toggled again immediately; desired records the last click and the drain
+// sends only the operation needed after the current request settles. This
+// makes last user intent, rather than network completion order, own the row.
+var profileReactionWrites = {}
+var profileReactionWriteGeneration = 0
 
 // Kept outside the render so it survives a re-render, and so opening a second
 // contributor keeps the order you were reading in.
@@ -1197,10 +1468,14 @@ var profileFilterOptions = [
 ]
 
 function profileSetContribSort(v) {
+	if (profileContribOpen !== null) profileRememberStateScroll(profileContributorState(profileContribOpen, profileContribName))
 	profileContribSort = v
-	// redraws from what's already fetched (profileContribRows/Reactions)
-	// rather than a fresh round trip for the exact same rows
-	if (profileContribOpen !== null) profileRenderContributorList()
+	if (profileContribOpen !== null) {
+		var state = profileContributorState(profileContribOpen, profileContribName)
+		profileActivePageKey = state.key
+		if (state.phase === "unloaded") profileLoadPage(state, true)
+		else profileRenderPageState(state)
+	}
 }
 
 function profileSortToggleHtml(t) {
@@ -1210,8 +1485,9 @@ function profileSortToggleHtml(t) {
 	var label = showing === "fwd" ? t.labelFwd : t.labelRev
 	var title = showing === "fwd" ? t.titleFwd : t.titleRev
 	var next  = active === null ? t.fwd : (active === "fwd" ? t.rev : t.fwd)
-	var o = '<button class="profileSortChip'+(active !== null ? ' profileSortChipOn' : '')+'" '
+	var o = '<button type="button" id="profileContribSort-'+t.fwd+'" class="profileSortChip'+(active !== null ? ' profileSortChipOn' : '')+'" '
 	o += 'title="'+title+'" aria-label="Sort by '+label+(active !== null ? ', active' : '')+'" '
+	o += 'aria-pressed="'+(active !== null ? 'true' : 'false')+'" '
 	o += 'onclick="profileSetContribSort(&quot;'+next+'&quot;)">'+icon+' '+label+'</button>'
 	return o
 }
@@ -1220,7 +1496,7 @@ function profileSortToggleHtml(t) {
 // FILTER button, both [id, icon, label, title].
 function profileSortOptionHtml(opt) {
 	var on = (profileContribSort === opt[0]) ? ' profileSortChipOn' : ''
-	var o = '<button class="profileSortChip'+on+'" title="'+opt[3]+'" aria-label="'+opt[2]+(on ? ', active' : '')+'" onclick="profileSetContribSort(&quot;'+opt[0]+'&quot;)">'
+	var o = '<button type="button" id="profileContribSort-'+opt[0]+'" class="profileSortChip'+on+'" title="'+opt[3]+'" aria-label="'+opt[2]+(on ? ', active' : '')+'" aria-pressed="'+(on ? 'true' : 'false')+'" onclick="profileSetContribSort(&quot;'+opt[0]+'&quot;)">'
 	o += opt[1]+' '+opt[2]+'</button>'
 	return o
 }
@@ -1230,62 +1506,6 @@ function profileSortOptionHtml(opt) {
 // those go last either way round rather than counting as zero or as huge.
 function profileContribValue(r) {
 	return (r.value === null || r.value === undefined) ? null : Number(r.value)
-}
-
-function profileSortContrib(rows) {
-	var out = rows.slice()
-	var byText = function (a, b) {
-		return String(a.phrase).localeCompare(String(b.phrase), undefined, { sensitivity: "base", numeric: true })
-	}
-	var byValue = function (dir) {
-		return function (a, b) {
-			var av = profileContribValue(a), bv = profileContribValue(b)
-			if (av === null && bv === null) return byText(a, b)
-			if (av === null) return 1      // valueless last whichever way round
-			if (bv === null) return -1
-			return av === bv ? byText(a, b) : (av - bv) * dir
-		}
-	}
-
-	// Most of a given reaction first - reads from profileContribReactions
-	// (fetched once when the list opens), not the row itself, since reaction
-	// counts live separately from the phrase_submissions row.
-	var byReaction = function (type) {
-		return function (a, b) {
-			var av = (profileContribReactions[a.id] && profileContribReactions[a.id][type]) || 0
-			var bv = (profileContribReactions[b.id] && profileContribReactions[b.id][type]) || 0
-			return (bv !== av) ? (bv - av) : byText(a, b)
-		}
-	}
-
-	switch (profileContribSort) {
-		case "oldest":    return out.sort(function (a, b) { return Date.parse(a.created_at) - Date.parse(b.created_at) })
-		case "valueAsc":  return out.sort(byValue(1))
-		case "valueDesc": return out.sort(byValue(-1))
-		case "az":        return out.sort(byText)
-		case "za":        return out.sort(function (a, b) { return byText(b, a) })
-		case "evergreen": return out.sort(byReaction("heart"))
-		case "trending":  return out.sort(byReaction("like"))
-		case "funny":     return out.sort(byReaction("laugh"))
-		case "ccru":      return out.sort(byReaction("ccru"))
-		case "cipher":    return out.sort(function (a, b) {
-			var c = String(a.cipher || "").localeCompare(String(b.cipher || ""), undefined, { sensitivity: "base" })
-			return c !== 0 ? c : byValue(1)(a, b)
-		})
-		case "popular": {
-			// combined engagement across all four reactions, not a proxy for
-			// any one of them - that is what the four reactions below it are for
-			var sum = function (r) {
-				var c = profileContribReactions[r.id]
-				return c ? (c.heart || 0) + (c.like || 0) + (c.laugh || 0) + (c.ccru || 0) : 0
-			}
-			return out.sort(function (a, b) {
-				var d = sum(b) - sum(a)
-				return d !== 0 ? d : byText(a, b)
-			})
-		}
-		default: return out // already newest-first from the query
-	}
 }
 
 // The heading a chip sits under, or null when grouping would only add noise.
@@ -1329,7 +1549,13 @@ function profileShowContributor(userId, name) {
 	// closes it. It used to take opening somebody else to get rid of a list,
 	// which left no way to put the leaderboard back the way you found it.
 	if (profileContribOpen === userId) {
+		var closing = profileContributorState(userId, profileContribName)
+		profileRememberStateScroll(closing)
+		closing.generation++
+		closing.request = ++profilePageRequestSeq
+		closing.phase = closing.rows.length === 0 ? "unloaded" : (closing.hasMore ? "ready" : "complete")
 		profileContribOpen = null
+		profileActivePageKey = profileLeaderboardState().key
 		profileMarkOpenContributor()
 		host.innerHTML = ""
 		return
@@ -1337,87 +1563,40 @@ function profileShowContributor(userId, name) {
 
 	profileContribOpen = userId
 	profileContribName = name
-	profileContribReactions = {}
+	// The cache is deliberately bounded to the contributor currently open.
+	Object.keys(profilePageCache).forEach(function (key) {
+		if (key.indexOf("contributor:") === 0 && key.indexOf("contributor:"+userId+":") !== 0) {
+			profilePageCache[key].generation++
+			profilePageCache[key].request = ++profilePageRequestSeq
+			delete profilePageCache[key]
+		}
+	})
 	profileMarkOpenContributor()
-	host.innerHTML = '<div class="profileLoading">Loading…</div>'
-	// 50 was cutting off anyone with more published than that - a contributor
-	// with 400 only ever showed the newest 50. High enough that a real member
-	// is never truncated, without going fully unbounded.
-	leaderboardPhrases(userId, 2000).then(function (rows) {
-		if (profileContribOpen !== userId) return // closed, or another name opened, while this loaded
-		profileContribRows = rows
-		return phraseReactionCounts(rows.map(function (r) { return r.id })).then(function (reactions) {
-			if (profileContribOpen !== userId) return
-			profileContribReactions = reactions
-			profileRenderContributorList()
-		})
-	}).catch(function (err) { host.innerHTML = profileErr(err) })
+	var state = profileContributorState(userId, name)
+	profileActivePageKey = state.key
+	profileIngestRowReactions(state.rows)
+	if (state.phase === "unloaded") profileLoadPage(state, true)
+	else profileRenderPageState(state)
 }
-
-// Cached so changing the sort order (profileSetContribSort) redraws from what
-// is already on hand instead of a fresh round trip for the exact same rows.
-var profileContribRows = []
 
 function profileRenderContributorList() {
 	var host = document.getElementById("profileContributor")
-	if (host === null) return
-	var rows = profileContribRows
-	var name = profileContribName
+	if (host === null || profileContribOpen === null) return
+	var state = profileContributorState(profileContribOpen, profileContribName)
+	profileIngestRowReactions(state.rows)
+	profileRenderPageState(state)
+}
 
-	var o = '<div class="profileContribBox">'
-	o += '<div class="profileContribTitle">Published by '+authEsc(name)+'</div>'
-	if (rows.length === 0) o += '<div class="profileNote">Nothing to show.</div>'
-	else {
-		// Chips rather than a select: every order is visible and one tap away,
-		// instead of hidden behind a dropdown you have to open first to see
-		// what your choices even are. Two labelled groups: SORT is three
-		// reversible direction toggles (click the active one again to flip
-		// it), FILTER is six one-directional rankings - mixing the two
-		// together read as nine equally-weighted buttons with no structure to
-		// lean on. Wraps on its own on a narrow screen rather than the two
-		// groups interleaving.
-		o += '<div class="profileContribSort">'
-		o += '<div class="profileSortGroup">'
-		o += '<span class="profileSortGroupLabel">Sort</span>'
-		o += '<div class="profileSortChips">'
-		profileSortToggles.forEach(function (t) { o += profileSortToggleHtml(t) })
-		o += '</div></div>'
-		o += '<div class="profileSortGroup">'
-		o += '<span class="profileSortGroupLabel">Filter</span>'
-		o += '<div class="profileSortChips profileFilterChips">'
-		profileFilterOptions.forEach(function (opt) { o += profileSortOptionHtml(opt) })
-		o += '</div></div>'
-		o += '<span class="profileWhen">'+rows.length+(rows.length === 1 ? ' phrase' : ' phrases')+'</span>'
-		o += '</div>'
-
-		rows = profileSortContrib(rows)
-		// Its own scroll box, and each phrase its own bordered card
-		// (.phraseListBoxed) - the look this list had before reactions
-		// existed (.profileChip, since retired), brought back specifically
-		// here rather than for every phraseList: browsing one person's
-		// whole history benefits from cards you can scan down a fixed-height
-		// box, where Leaders' own ranked tabs read better as plain rows.
-		o += '<div class="phraseListScroll"><div class="phraseList phraseListBoxed">'
-		var lastGroup = null
-		rows.forEach(function (r) {
-			// A divider whenever the thing being sorted by changes, so a long
-			// list reads as groups rather than as one wall. Only where it
-			// means something: grouping an alphabetical list by value would
-			// put a heading between every pair of chips.
-			var g = profileContribGroupOf(r)
-			if (g !== null && g !== lastGroup) {
-				o += '<div class="phraseListGroup">'+authEsc(g)+'</div>'
-				lastGroup = g
-			}
-			o += profilePhraseRowHtml({
-				id: r.id, phrase: r.phrase, cipher: r.cipher, value: r.value,
-				sub: 'Published '+frWhen(r.created_at)
-			})
-		})
-		o += '</div></div>'
-	}
-	o += '</div>'
-	host.innerHTML = o
+function profileContributorHeadingHtml(state) {
+	var o = '<div class="profileContribTitle">Published by '+authEsc(state.name || profileContribName)+'</div>'
+	o += '<div class="profileContribSort">'
+	o += '<div class="profileSortGroup"><span class="profileSortGroupLabel">Sort</span><div class="profileSortChips">'
+	profileSortToggles.forEach(function (t) { o += profileSortToggleHtml(t) })
+	o += '</div></div><div class="profileSortGroup"><span class="profileSortGroupLabel">Filter</span>'
+	o += '<div class="profileSortChips profileFilterChips">'
+	profileFilterOptions.forEach(function (opt) { o += profileSortOptionHtml(opt) })
+	o += '</div></div></div>'
+	return o
 }
 
 // The four reactions, and only these four - one shared table so the icon,
@@ -1518,31 +1697,176 @@ function profileToggleReaction(id, type) {
 	if (!c.mine) c.mine = {}
 	var was = !!c.mine[type]
 	var now = !was
+	profileApplyLocalReaction(id, type, now, true)
+	profileQueueReactionWrite(id, type, now, was)
+}
 
-	c[type] = Math.max(0, (c[type] || 0) + (now ? 1 : -1))
-	c.mine[type] = now
+function profileApplyLocalReaction(id, type, mine, flash) {
+	var c = profileContribReactions[id] || { heart: 0, like: 0, laugh: 0, ccru: 0, mine: {} }
+	if (!c.mine) c.mine = {}
+	var was = !!c.mine[type]
+	if (was !== mine) c[type] = Math.max(0, (c[type] || 0) + (mine ? 1 : -1))
+	c.mine[type] = mine
 	profileContribReactions[id] = c
+	if (!profileReactionOverrides[id]) profileReactionOverrides[id] = {}
+	profileReactionOverrides[id][type] = { mine: mine }
+	profilePatchCachedReaction(id, type, c[type], mine)
 	profileRedrawChipReactions(id)
-	if (now) profileFlashReaction(id, type)
+	if (mine && flash) profileFlashReaction(id, type)
+}
 
-	var call = now ? phraseReact(id, type) : phraseUnreact(id, type)
-	call.catch(function (err) {
-		c[type] = Math.max(0, (c[type] || 0) + (now ? -1 : 1))
-		c.mine[type] = was
-		profileContribReactions[id] = c
-		profileRedrawChipReactions(id)
-		displayCalcNotification(err.message || "Could not react", 2400)
+function profileQueueReactionWrite(id, type, desired, confirmed) {
+	if (!profileReactionWrites[id]) profileReactionWrites[id] = {}
+	var write = profileReactionWrites[id][type]
+	var actorId = (typeof authUser !== "undefined" && authUser !== null) ? String(authUser.id) : ""
+	if (!write || write.actorId !== actorId) {
+		write = {
+			desired: !!desired, confirmed: !!confirmed, running: false, sent: null,
+			generation: profileReactionWriteGeneration, actorId: actorId
+		}
+		profileReactionWrites[id][type] = write
+	} else {
+		write.desired = !!desired
+		write.generation = profileReactionWriteGeneration
+	}
+	profileDrainReactionWrite(id, type, write)
+}
+
+function profileDrainReactionWrite(id, type, write) {
+	if (write.running) return
+	if (write.desired === write.confirmed) {
+		profileForgetReactionWrite(id, type, write)
+		return
+	}
+	var currentActor = (typeof authUser !== "undefined" && authUser !== null) ? String(authUser.id) : ""
+	if (currentActor === "" || currentActor !== write.actorId) {
+		profileForgetReactionWrite(id, type, write)
+		return
+	}
+	var sent = write.desired
+	write.running = true
+	write.sent = sent
+	var call = sent ? phraseReact(id, type) : phraseUnreact(id, type)
+	call.then(function () {
+		write.running = false
+		write.confirmed = sent
+		if (!sent) profileMarkReactionCachesStale(type, id)
+		profileDrainReactionWrite(id, type, write)
+	}).catch(function (err) {
+		write.running = false
+		if (write.desired === sent) {
+			write.desired = write.confirmed
+			var catchActor = (typeof authUser !== "undefined" && authUser !== null) ? String(authUser.id) : ""
+			if (write.generation === profileReactionWriteGeneration && catchActor === write.actorId) {
+				profileApplyLocalReaction(id, type, write.confirmed, false)
+				displayCalcNotification(err.message || "Could not react", 2400)
+			}
+		}
+		profileDrainReactionWrite(id, type, write)
+	})
+}
+
+function profileForgetReactionWrite(id, type, write) {
+	if (!profileReactionWrites[id] || profileReactionWrites[id][type] !== write) return
+	delete profileReactionWrites[id][type]
+	if (Object.keys(profileReactionWrites[id]).length === 0) delete profileReactionWrites[id]
+}
+
+function profilePatchCachedReaction(id, type, count, mine) {
+	Object.keys(profilePageCache).forEach(function (key) {
+		profilePageCache[key].rows.forEach(function (row) {
+			if (profileRowId(row) !== String(id)) return
+			row[type + "_count"] = count
+			row[type + "_mine"] = mine
+		})
+	})
+}
+
+function profileCachedReactionOwner(id) {
+	var owner = null
+	Object.keys(profilePageCache).some(function (key) {
+		return profilePageCache[key].rows.some(function (row) {
+			if (profileRowId(row) !== String(id)) return false
+			if (row.user_id) owner = String(row.user_id)
+			return owner !== null
+		})
+	})
+	return owner
+}
+
+function profileMarkReactionCachesStale(type, id) {
+	var contributorMode = { heart: "evergreen", like: "trending", laugh: "funny", ccru: "ccru" }[type]
+	var owner = profileCachedReactionOwner(id)
+	Object.keys(profilePageCache).forEach(function (key) {
+		var state = profilePageCache[key]
+		var affected = state.kind === "reaction" && state.reaction === type
+		if (state.kind === "contributor" && owner !== null && String(state.userId) === owner) {
+			affected = affected || state.mode === "popular" || state.mode === contributorMode
+		}
+		if (!affected || state.phase === "unloaded") return
+		state.stale = true
+		state.phase = "stale"
+		state.announcement = "Ranking changed. Refresh before loading more."
+		if (profilePageVisible(state)) profileRenderPager(state)
 	})
 }
 
 function profileRedrawChipReactions(id, toggleFn, showTotal) {
 	var el = document.getElementById("profileReact-"+id)
-	if (el !== null) el.outerHTML = profileChipReactionsHtml(id, toggleFn, showTotal)
+	if (el === null) return
+	var c = profileContribReactions[id] || { heart: 0, like: 0, laugh: 0, ccru: 0, mine: {} }
+	var total = (c.heart || 0) + (c.like || 0) + (c.laugh || 0) + (c.ccru || 0)
+	var totalEl = el.querySelector(".profileReactTotal")
+	var divider = el.querySelector(".profileReactDivider")
+	if (showTotal !== false && total > 0) {
+		if (!totalEl) {
+			totalEl = document.createElement("span")
+			totalEl.className = "profileReactTotal"
+			el.insertBefore(totalEl, el.firstChild)
+		}
+		totalEl.textContent = String(total)
+		totalEl.title = total + " reactions in total"
+		totalEl.setAttribute("aria-label", "Total reactions: " + total)
+		if (!divider) {
+			divider = document.createElement("span")
+			divider.className = "profileReactDivider"
+			divider.setAttribute("aria-hidden", "true")
+			el.insertBefore(divider, totalEl.nextSibling)
+		}
+	} else {
+		if (totalEl) totalEl.remove()
+		if (divider) divider.remove()
+	}
+	REACTION_ORDER.forEach(function (type) {
+		var btn = document.getElementById("profileReactBtn-"+id+"-"+type)
+		if (!btn) return
+		var count = c[type] || 0
+		var mine = !!(c.mine && c.mine[type])
+		var k = REACTION_KINDS[type]
+		var short = REACTION_TOOLTIP[type]
+		btn.className = 'profileReactBtn ' + k.cls + (count > 0 ? ' profileReactLit' : '') + (mine ? ' profileReactMine' : '')
+		btn.title = mine ? 'You reacted: ' + short : short
+		btn.setAttribute("aria-label", short + (count > 0 ? ', ' + count + (count === 1 ? ' reaction' : ' reactions') : '') + (mine ? ' — you reacted' : ''))
+		btn.setAttribute("aria-pressed", mine ? "true" : "false")
+		var check = btn.querySelector(".profileReactMineCheck")
+		if (mine && !check) {
+			check = document.createElement("span"); check.className = "profileReactMineCheck"
+			check.setAttribute("aria-hidden", "true"); check.innerHTML = "&#10003;"; btn.appendChild(check)
+		} else if (!mine && check) check.remove()
+		var countEl = btn.querySelector(".profileReactCount")
+		if (count > 0 && !countEl) {
+			countEl = document.createElement("span"); countEl.className = "profileReactCount"; btn.appendChild(countEl)
+		}
+		if (countEl) {
+			if (count > 0) countEl.textContent = String(count)
+			else countEl.remove()
+		}
+	})
 }
 
 // One row in the published-phrases scrolling list - shared by a
 // contributor's own list (profileRenderContributorList) and Leaders' four
-// phrase-ranking tabs (renderProfilePhraseRankBody), so a reaction cast in
+// phrase-ranking views, so a reaction cast in
 // either place is the exact same button reading the exact same counts.
 // Phrase/cypher/value/publisher sit on the left (top, on mobile - see
 // .phraseRow's mobile rule), the four reactions on the right (below, on
@@ -1556,7 +1880,7 @@ function profilePhraseRowHtml(opts) {
 	// uuid or enum. See authEscJs's own comment (auth/auth-ui.js) for why
 	// plain authEsc is not enough there.
 	var arg = function (s) { return authEscJs(String(s)) }
-	var o = '<div class="phraseRow" onclick="profileUsePhrase(&quot;'+arg(opts.phrase)+'&quot;, true, &quot;'+arg(opts.cipher || "")+'&quot;)" title="Send to the calculator">'
+	var o = '<div class="phraseRow" data-page-row="'+authEsc(String(opts.id))+'" data-submission-id="'+authEsc(String(opts.id))+'" onclick="profileUsePhrase(&quot;'+arg(opts.phrase)+'&quot;, true, &quot;'+arg(opts.cipher || "")+'&quot;)" title="Send to the calculator">'
 	o += '<div class="phraseRowMain">'
 	o += '<div class="phraseRowTop">'
 	if (opts.rank) o += '<span class="phraseRowRank">#'+opts.rank+'</span>'

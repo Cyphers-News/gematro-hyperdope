@@ -507,6 +507,10 @@
 	outline: none;
 }
 .profileMiniBtn:hover:not(:disabled) { background-color: var(--btn-hover-accent); color: var(--font-white-1); }
+.profileMiniBtn:focus-visible {
+	outline: 2px solid var(--focus-outline);
+	outline-offset: 2px;
+}
 .profileMiniBtn:disabled { opacity: 0.5; cursor: default; }
 .profileMiniBtn.profileMiniDanger { color: hsl(5 70% 68%); }
 .profileMiniBtn.profileMiniDanger:hover { background-color: hsla(5 60% 45% / 0.3); }
@@ -759,6 +763,10 @@
 	transition: color 0.15s ease;
 }
 .profileRankModes4Opt.profileRankModes4OptOn { color: var(--font-white-1); font-weight: 700; }
+.profileRankModes4Opt:focus-visible {
+	outline: 2px solid var(--focus-outline);
+	outline-offset: 2px;
+}
 /* The cipher and its value, in that cipher's own colour. Bold because this is
    the reason the phrase was published, not a footnote to it - the grey it used
    to be read as disabled text. The inline colour comes from profileCipherColor. */
@@ -2148,6 +2156,10 @@
 	white-space: nowrap;
 }
 .profileSortChip:hover { background: var(--btn-hover-accent); color: var(--font-white-1); }
+.profileSortChip:focus-visible {
+	outline: 2px solid var(--focus-outline);
+	outline-offset: 2px;
+}
 .profileSortChip.profileSortChipOn {
 	background: var(--btn-active-accent);
 	border-color: var(--focus-outline);
@@ -2161,6 +2173,48 @@
 	padding: 0.9em 0 0.4em 0;
 	border-top: 1px solid var(--separator-accent2);
 	margin-top: 0.6em;
+}
+
+/* One persistent continuation control per page. aria-disabled keeps the
+   completed control in the tab order so focus never disappears after the
+   final page; its click handler is inert in that state. */
+.profilePagePager {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.6em;
+	flex-wrap: wrap;
+	padding: 0.65em 0 0.1em 0;
+}
+.profilePageCount { font-size: 78%; color: var(--font-white-3); }
+.profilePageMore {
+	min-height: 30px;
+	padding: 0.25em 0.8em;
+	border: 1px solid var(--border-accent);
+	background: var(--btn-bg-accent);
+	color: var(--font-white-2);
+	font: inherit;
+	font-size: 80%;
+	cursor: pointer;
+}
+.profilePageMore:hover:not([aria-disabled="true"]) { background: var(--btn-hover-accent); color: var(--font-white-1); }
+.profilePageMore[aria-disabled="true"] { opacity: 0.62; cursor: default; }
+.profilePageMore:focus-visible {
+	outline: 2px solid var(--focus-outline);
+	outline-offset: 2px;
+}
+.profilePageStatus {
+	flex: 1 0 100%;
+	min-height: 1.2em;
+	font-size: 74%;
+	color: var(--font-white-3);
+}
+
+@media (pointer: coarse) {
+	.profileViewToggle .profileMiniBtn,
+	.profileRankModes4Opt,
+	.profileSortChip,
+	.profilePageMore { min-height: 44px; }
 }
 
 

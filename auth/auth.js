@@ -17,6 +17,19 @@ var authProfile = null    // matching row from public.profiles
 var authReadyCallbacks = []
 var authReady = false
 
+// All session changes pass through one actor boundary. Account-owned views can
+// discard transient rows here instead of trying to infer identity changes from
+// individual sign-in, sign-out, refresh, or cross-tab events downstream.
+function authApplyUser(nextUser) {
+	var previousId = authUser && authUser.id ? String(authUser.id) : ""
+	var nextId = nextUser && nextUser.id ? String(nextUser.id) : ""
+	authUser = nextUser || null
+	if (previousId === nextId) return false
+	authProfile = null
+	if (typeof profileAuthActorChanged === "function") profileAuthActorChanged(previousId, nextId)
+	return true
+}
+
 // ---- client -----------------------------------------------------------
 
 function getAuthClient() {
@@ -50,7 +63,7 @@ function initAuth() {
 
 	client.auth.getSession().then(function (res) {
 		var session = res.data ? res.data.session : null
-		authUser = session ? session.user : null
+		authApplyUser(session ? session.user : null)
 		if (authUser) {
 			syncProfile().then(fireAuthReady).catch(fireAuthReady)
 		} else {
@@ -60,8 +73,7 @@ function initAuth() {
 
 	// keeps every open tab in step: signing out in one signs out the others
 	client.auth.onAuthStateChange(function (event, session) {
-		authUser = session ? session.user : null
-		if (!authUser) authProfile = null
+		authApplyUser(session ? session.user : null)
 		if (typeof renderAuthNav === "function") renderAuthNav()
 		if (authUser && (event === "SIGNED_IN" || event === "USER_UPDATED")) {
 			// a signed-in account without a username is asked for one
@@ -307,8 +319,7 @@ function authSignOut() {
 	var client = getAuthClient()
 	if (client === null) return Promise.resolve()
 	return client.auth.signOut().then(function () {
-		authUser = null
-		authProfile = null
+		authApplyUser(null)
 	})
 }
 

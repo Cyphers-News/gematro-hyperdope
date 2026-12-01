@@ -1,6 +1,7 @@
 // Saved history remains newest-first, with a deterministic order inside ties.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -108,8 +109,9 @@ test('filtered search uses the same order and deleting a tie does not redeal sur
 });
 
 test('both served profile-feature consumers carry the refreshed cache token', () => {
+	const profileFeaturesHash = crypto.createHash('sha256').update(featureSource).digest('hex').slice(0, 16);
   for (const page of ['index.html', 'profile.html']) {
     const html = fs.readFileSync(path.join(root, page), 'utf8');
-    assert.match(html, /auth\/profile-features\.js\?v=20261119a(?:"|&)/);
+    assert.match(html, new RegExp(`auth/profile-features\\.js\\?v=${profileFeaturesHash}(?:"|&)`));
   }
 });

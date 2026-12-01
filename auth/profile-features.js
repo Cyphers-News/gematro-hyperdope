@@ -266,6 +266,70 @@ function phrasesByReaction(type, order, limit) {
 		})
 }
 
+// ---- complete leaderboard pages ---------------------------------------
+//
+// The page RPCs each return one envelope. Keeping rows, totals, reaction
+// state and continuation in the same response prevents the client from
+// accidentally combining two different snapshots. page_cursor is an opaque
+// database-issued JSON value: callers store it and send it back unchanged.
+
+function leaderboardPageEnvelope(data) {
+	data = data || {}
+	return {
+		rows: Array.isArray(data.rows) ? data.rows : [],
+		total_count: Math.max(0, Number(data.total_count) || 0),
+		next_cursor: data.next_cursor || null,
+		has_more: !!data.has_more,
+		snapshot_at: data.snapshot_at || null
+	}
+}
+
+function leaderboardTopPage(cursor, limit) {
+	var client = getAuthClient()
+	if (client === null || authUser === null) return Promise.resolve(leaderboardPageEnvelope(null))
+	return client.rpc("leaderboard_top_page", { page_size: limit || 25, page_cursor: cursor || null }).then(function (res) {
+		if (res.error) throw res.error
+		return leaderboardPageEnvelope(res.data)
+	})
+}
+
+function newestPhrasesPage(cursor, limit) {
+	var client = getAuthClient()
+	if (client === null || authUser === null) return Promise.resolve(leaderboardPageEnvelope(null))
+	return client.rpc("newest_phrases_page", { page_size: limit || 40, page_cursor: cursor || null }).then(function (res) {
+		if (res.error) throw res.error
+		return leaderboardPageEnvelope(res.data)
+	})
+}
+
+function phrasesByReactionPage(type, order, cursor, limit) {
+	var client = getAuthClient()
+	if (client === null || authUser === null) return Promise.resolve(leaderboardPageEnvelope(null))
+	return client.rpc("phrases_by_reaction_page", {
+		reaction_type: type,
+		order_mode: order || "recent",
+		page_size: limit || 40,
+		page_cursor: cursor || null
+	}).then(function (res) {
+		if (res.error) throw res.error
+		return leaderboardPageEnvelope(res.data)
+	})
+}
+
+function contributorPhrasesPage(userId, order, cursor, limit) {
+	var client = getAuthClient()
+	if (client === null || authUser === null) return Promise.resolve(leaderboardPageEnvelope(null))
+	return client.rpc("contributor_phrases_page", {
+		target_user_id: userId,
+		order_mode: order || "recent",
+		page_size: limit || 40,
+		page_cursor: cursor || null
+	}).then(function (res) {
+		if (res.error) throw res.error
+		return leaderboardPageEnvelope(res.data)
+	})
+}
+
 // A contributor's published phrases. Only ever returns submitted rows, so a
 // private history entry can never appear here. id is needed for reactions -
 // without it there is nothing to react to a row by.
