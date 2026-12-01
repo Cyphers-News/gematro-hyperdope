@@ -3170,6 +3170,9 @@ input[type=checkbox] {
 	   (0.6em + 1.1em), so all four corner icons sit on one line
 	   (specs/mobile-corner-and-placement.md change 5). */
 	top: calc(0.6em + 1.1em - 22px);
+	/* the corner icons are sized in em; one pinned font size keeps all four
+	   the same size whatever a browser's default button font is */
+	font-size: 13.3333px;
 	z-index: 600;
 	box-sizing: border-box;
 	width: 44px;
@@ -3197,7 +3200,9 @@ input[type=checkbox] {
 .shareResultBtn:focus-visible {
 	opacity: 1;
 	outline: 2px solid var(--focus-outline);
-	outline-offset: 2px;
+	/* inside the 44px box: the box now starts under 1px from the top edge, so
+	   an outside ring would lose its top side off-screen */
+	outline-offset: -2px;
 }
 body.focusMode .focusModeBtn {
 	opacity: 0.85;
@@ -3406,6 +3411,7 @@ body.focusMode .focusModeBtn {
 .focusOptionsBtn {
 	display: flex;
 	position: fixed;
+	font-size: 13.3333px; /* same pinned size as the other corner icons */
 	top: 0.6em;
 	left: 0.6em;
 	z-index: 600;
@@ -3427,6 +3433,7 @@ body.focusMode .focusModeBtn {
    corner icons; hidden in Focus mode so clean screenshots never show it. */
 .histSelectCorner .histSelectModeBtn {
 	position: fixed;
+	font-size: 13.3333px; /* same pinned size as the other corner icons */
 	top: 0.6em;
 	left: calc(0.6em + 2.2em + 2px);
 	z-index: 600;
