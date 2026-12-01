@@ -1,8 +1,9 @@
 # spec: complete leaderboard pagination
 
 status: accepted
-implementation status: integrated local candidate; production database gate
-passed; local commit authorized; browser and release gates pending
+implementation status: production database migration and client integration are
+present; owner-observed live continuation defect repaired and verified locally;
+deployed-browser recheck pending
 
 > **continuity role:** proposed transition
 > **requested by:** colette
@@ -27,6 +28,10 @@ passed; local commit authorized; browser and release gates pending
 > final independent gate on 2026-12-01, colette explicitly authorized the local
 > `feat/leaderboard-pagination` commit. push, client deployment, publication,
 > and sibling-repository propagation remain unauthorized.
+> **subsequent repository state:** local `master`, `feat/leaderboard-pagination`,
+> and `origin/master` now meet at merge commit
+> `5d70fe7fc67033ab845d7c8bf9e00b28087d59ee`. this records the observed git
+> state without inferring which release mechanism served the browser assets.
 
 the leaderboard currently owns more published phrases than several of its
 views can disclose. the aggregate contributor ranking counts the complete
@@ -558,6 +563,10 @@ authorizes the pending client release.
   refresh replaces the stale page; exact cache-object and generation guards
   reject late success and late failure responses, including contributor
   a-to-b-to-a reuse of the same query key.
+- freshly parsed continuation rows use ordinary `insertBefore` transfer from a
+  detached parser holder. state-preserving `moveBefore` is reserved for nodes
+  that already share a compatible connected root; it is not valid for this
+  detached-to-connected insertion.
 - page rows carry all four reaction counts and viewer-held booleans. local
   reactions patch the existing focused button rather than replacing its dom
   node. a per-member overlay prevents an older page snapshot from reversing a
@@ -603,7 +612,52 @@ authorizes the pending client release.
 - the final independent realized-diff pass surfaced an account-transition
   cache leak at the auth boundary. the repair and local/broadcast transition
   regressions above closed that finding. the independent re-gate passed on the
-  repaired hashes with no remaining high- or medium-severity sql/client defect.
+  then-current hashes with no remaining high- or medium-severity sql/client
+  defect. the live continuation counterevidence below supersedes that gate as
+  a claim of completeness while preserving what it actually checked.
+
+### post-integration browser counterevidence and repair — 2026-12-01
+
+after the integration reached `origin/master`, colette supplied direct browser
+evidence from the trending surface: activating the first continuation changed
+the status to **showing 80 of 291 phrases**, but the second page did not appear.
+the pager then offered **retry load 40 more** and reported that it could not
+load more. the already shown rows remained unchanged.
+
+the server page had in fact resolved and entered client state. the split arose
+afterward:
+
+- `profileAppendPageRows` parsed the new rows inside a detached holder, then
+  selected `Element.moveBefore` merely because chrome exposed the method;
+- `moveBefore` rejected that detached-to-connected transfer with a hierarchy
+  error, so no second-page nodes entered the connected list;
+- the successful page had already increased `state.rows` from 40 to 80, which
+  made the visible count advance despite the absent rows; and
+- the chained promise catch treated the render exception as if the rpc had
+  failed, producing a false retry state and risking a later request beyond the
+  invisible page.
+
+the local repair separates transport truth from render truth. newly parsed
+detached rows now enter the list with `insertBefore`. the rpc rejection handler
+is attached as the second `then` argument, so only an actual request rejection
+enters retry. if incremental rendering still throws after a successful page,
+the client rebuilds the active surface from the complete accepted state rather
+than advancing invisibly or blaming the network.
+
+focused regression evidence after this repair:
+
+- `node --test tests/leaderboard-pagination.test.js
+  tests/saved-history-order.test.js` — 31 passed, 0 failed;
+- `bash scripts/test-local.sh full` — 197 passed, 0 failed;
+- `git diff --check` — clean;
+- repaired `calc/profile-tab.js` fingerprint —
+  `8b167a9aa9c1b6cac3cee5337f62027ddfd6155f1e8eea1104bf21cc86e85edd`;
+- one regression proves a connected list never calls `moveBefore` for freshly
+  parsed detached rows; and
+- one regression proves an incremental render exception preserves the
+  successful page as ready state and reconciles it through a full render.
+
+a deployed-browser second-page recheck remains pending at this evidence point.
 
 ### owner-reported production database evidence
 
@@ -649,19 +703,21 @@ access by the implementing agent:
 
 ### explicitly unverified boundaries
 
-- no real-browser desktop, 320-css-pixel, 200-percent zoom, keyboard, touch,
-  or reduced-motion pass has run against the realized client. dom/state tests
-  establish mechanics, not rendered comfort or assistive-technology output.
+- a real desktop browser exposed the continuation defect above, but the local
+  repair has not yet been re-served and rechecked there. no 320-css-pixel,
+  200-percent zoom, keyboard, touch, or reduced-motion pass has run against the
+  repaired client. dom/state tests establish mechanics, not rendered comfort
+  or assistive-technology output.
 - the sql-editor request-context fixture reproduced supabase's authenticated
   role and claim settings but did not cross the deployed postgrest/browser
   wire. real-session rpc delivery remains part of the browser gate.
 - only the first continuation boundary was exercised against production data;
   exhaustive traversal to row 2,444 and every sort mode remains represented by
   local deterministic tests until the client browser pass.
-- the local integration candidate is based on `cf172e9` and includes the ten
-  mobile/history commits that preceded it. its local commit is separately
-  authorized as recorded above; no push, client deployment, publication, or
-  sibling-repository propagation has occurred.
+- local `master`, the feature branch, and `origin/master` currently meet at
+  `5d70fe7fc67033ab845d7c8bf9e00b28087d59ee`. the continuation repair described
+  above remains an uncommitted local delta; no repaired-client deployment or
+  sibling-repository propagation is claimed.
 
 ## done when
 
@@ -673,5 +729,6 @@ access by the implementing agent:
   realized-diff evidence are recorded with their unverified boundaries.
 - the local commit and production migration were separately authorized; the
   migration was applied, postflight-tested, and ledgered as recorded above.
-  push, deploy, and sibling-repository work remain separately authorized
-  transitions.
+  the initial client integration is present on `origin/master`; the local
+  continuation repair, any deployment, and sibling-repository work remain
+  separate transitions.

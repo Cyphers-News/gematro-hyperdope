@@ -1126,10 +1126,17 @@ function profileLoadPage(state, reset) {
 		if (!profilePageVisible(state)) return
 		if (refreshing) profileRenderPageState(state)
 		else if (!first && added > 0) {
-			profileAppendPageRows(state, state.lastAdded)
-			profileRenderPager(state)
+			try {
+				profileAppendPageRows(state, state.lastAdded)
+				profileRenderPager(state)
+			} catch (renderErr) {
+				// The request and state transition succeeded. Rebuild from that complete
+				// state rather than disguising a DOM problem as a retryable RPC failure.
+				if (typeof console !== "undefined" && console.error) console.error("Leaderboard continuation render failed; rebuilding", renderErr)
+				profileRenderPageState(state)
+			}
 		} else profileRenderPageState(state)
-	}).catch(function (err) {
+	}, function (err) {
 		if (state.request !== request || state.generation !== generation) return
 		state.phase = "retry"
 		state.error = err
@@ -1220,11 +1227,6 @@ function profileRenderPager(state) {
 		button.setAttribute("aria-disabled", profilePagerDisabled(state) ? "true" : "false")
 	}
 	if (status) status.textContent = state.announcement || ""
-}
-
-function profilePlaceNode(parent, node, before) {
-	if (typeof parent.moveBefore === "function") parent.moveBefore(node, before || null)
-	else parent.insertBefore(node, before || null)
 }
 
 function profileFocusedDescendantId(host) {
@@ -1355,7 +1357,10 @@ function profileAppendPageRows(state, rows) {
 	if (!list || !rows || !rows.length) return
 	var holder = document.createElement("div")
 	holder.innerHTML = profilePageRowsHtml(state, rows, false)
-	while (holder.firstChild) profilePlaceNode(list, holder.firstChild, null)
+	// These nodes are newly parsed and detached. moveBefore() deliberately
+	// rejects a detached-to-connected transfer; ordinary insertion is correct
+	// because there is no pre-existing focus, animation or iframe state to keep.
+	while (holder.firstChild) list.insertBefore(holder.firstChild, null)
 }
 
 function profileRenderPageState(state) {

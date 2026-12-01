@@ -512,12 +512,82 @@ test('refresh replaces the stale page instead of appending fresh rows beneath it
   assert.equal(fullRenders, 1);
 });
 
+test('continuation inserts freshly parsed detached rows without moveBefore', () => {
+  const inserted = [];
+  let moveCalls = 0;
+  const holder = {
+    nodes: [],
+    set innerHTML(value) {
+      assert.equal(value, '<row-a><row-b>');
+      this.nodes = [{ id: 'a', parentNode: this }, { id: 'b', parentNode: this }];
+    },
+    get firstChild() { return this.nodes[0] || null; }
+  };
+  const list = {
+    moveBefore() {
+      moveCalls++;
+      throw new Error('detached nodes cannot moveBefore into a connected parent');
+    },
+    insertBefore(node, before) {
+      assert.equal(before, null);
+      holder.nodes.shift();
+      node.parentNode = this;
+      inserted.push(node.id);
+    }
+  };
+  const context = install(profileSource, {
+    document: {
+      createElement() { return holder; },
+      getElementById(id) { return id === 'profilePageList-new' ? list : null; }
+    },
+    profilePageDomKey: () => 'new',
+    profilePageRowsHtml: () => '<row-a><row-b>'
+  }, ['profileAppendPageRows']);
+
+  context.profileAppendPageRows({ key: 'new' }, [{ id: 'a' }, { id: 'b' }]);
+  assert.equal(moveCalls, 0, 'new detached rows never enter the state-preserving move path');
+  assert.deepEqual(inserted, ['a', 'b']);
+});
+
+test('a continuation render failure reconciles loaded state instead of claiming the request failed', async () => {
+  let fullRenders = 0;
+  let pagerRenders = 0;
+  const state = {
+    key: 'new', kind: 'new', pageSize: 40,
+    rows: [{ submission_id: 'first' }], seen: { first: true }, cursor: { v: 1 }, snapshot: 't1',
+    total: 3, hasMore: true, phase: 'ready', error: null, generation: 0, request: 0,
+    stale: false, scrollTop: 0, announcement: '', lastAdded: [], lastGroup: null, retryReset: false
+  };
+  const context = install(profileSource, {
+    profilePageRequestSeq: 0,
+    profilePageFetch() {
+      return Promise.resolve({
+        rows: [{ submission_id: 'second' }], total_count: 3,
+        next_cursor: { v: 1, after: 'second' }, has_more: true, snapshot_at: 't1'
+      });
+    },
+    profilePageVisible: () => true,
+    profileIngestRowReactions() {},
+    profileAppendPageRows() { throw new Error('incremental dom append failed'); },
+    profileRenderPageState() { fullRenders++; },
+    profileRenderPager() { pagerRenders++; },
+    profilePageNoun: () => 'phrases'
+  }, ['profileRowId', 'profileApplyPage', 'profileLoadPage']);
+
+  context.profileLoadPage(state, false);
+  await settle();
+  assert.deepEqual(Array.from(state.rows, row => row.submission_id), ['first', 'second']);
+  assert.equal(state.phase, 'ready');
+  assert.equal(state.error, null);
+  assert.equal(fullRenders, 1, 'the complete loaded state repairs the interrupted incremental render');
+  assert.equal(pagerRenders, 1, 'only the loading state paints the pager incrementally');
+});
+
 test('leaderboard continuation does not resurrect lists or reaction controls', () => {
   assert.doesNotMatch(profileSource, /leaderboardPhrases\(userId,\s*2000\)/);
   assert.doesNotMatch(functionSource(profileSource, 'profileRedrawChipReactions'), /outerHTML/);
-  assert.match(functionSource(profileSource, 'profileAppendPageRows'), /profilePlaceNode/);
-  assert.match(functionSource(profileSource, 'profilePlaceNode'), /typeof parent\.moveBefore === "function"/);
-  assert.match(functionSource(profileSource, 'profilePlaceNode'), /insertBefore/);
+  assert.match(functionSource(profileSource, 'profileAppendPageRows'), /insertBefore/);
+  assert.doesNotMatch(functionSource(profileSource, 'profileAppendPageRows'), /\.moveBefore\(/);
   assert.match(profileSource, /role="status" aria-live="polite"/);
   assert.match(profileSource, /aria-disabled=/);
   assert.match(profileSource, /aria-pressed=/);
