@@ -171,6 +171,9 @@ function profileBody(html, token) {
 }
 
 function profileErr(err) {
+	if (authExpiredJwtError(err)) {
+		return '<div class="profileNote profileWarn">Your session expired. Check your device’s date and time, then reload the page. If it still fails, sign in again.</div>'
+	}
 	var m = (err && err.message) ? err.message : String(err)
 	if (m.indexOf("does not exist") > -1 || m.indexOf("schema cache") > -1) {
 		return '<div class="profileNote profileWarn">This feature needs its database migration to be run. See AUTH-SETUP.md.</div>'

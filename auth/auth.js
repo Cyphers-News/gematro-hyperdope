@@ -32,10 +32,75 @@ function authApplyUser(nextUser) {
 
 // ---- client -----------------------------------------------------------
 
+// PostgREST checks the bearer against server time. A laptop clock that falls
+// behind can leave the SDK convinced that a rejected token is still current.
+function authExpiredJwtError(err) {
+	return !!err && /^jwt expired(?:$|\s|:)/i.test(err.message || "")
+}
+
+// The session id only binds a retry to its original sign-in. Supabase still
+// authenticates every request. Never substitute another account's new token.
+function authReadSessionId(token) {
+	try {
+		var payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")
+		var id = JSON.parse(atob(payload)).session_id
+		return typeof id === "string" ? id : ""
+	} catch (e) { return "" }
+}
+
+var authReadRefreshes = new Map()
+async function authRecoverReadToken(rejected) {
+	var sessionId = authReadSessionId(rejected)
+	if (!sessionId) return null
+	var auth = authClient.auth
+	var result = await auth.getSession()
+	var session = result.data.session
+	if (result.error || !session || authReadSessionId(session.access_token) !== sessionId) return null
+	if (session.access_token === rejected) {
+		result = await auth.refreshSession()
+		session = result.data.session
+	}
+	if (result.error || !session || session.access_token === rejected ||
+		authReadSessionId(session.access_token) !== sessionId) return null
+	return session.access_token
+}
+
+// The SDK supplies a URL and fetch options. Replay only an explicitly expired
+// database GET, once. Writes, auth endpoints and ordinary failures pass through.
+async function authFetch(url, options) {
+	var response = await fetch(url, options)
+	if (response.status !== 401 || !options || options.method !== "GET" ||
+		!String(url).startsWith(SUPABASE_URL + "/rest/v1/")) return response
+	var headers = new Headers(options.headers)
+	var bearer = headers.get("Authorization") || ""
+	if (!bearer.startsWith("Bearer ") || bearer === "Bearer " + SUPABASE_ANON_KEY) return response
+	try {
+		if (!authExpiredJwtError(await response.clone().json())) return response
+		var rejected = bearer.slice(7)
+		var refresh = authReadRefreshes.get(rejected)
+		if (!refresh) {
+			refresh = authRecoverReadToken(rejected).finally(function () { authReadRefreshes.delete(rejected) })
+			authReadRefreshes.set(rejected, refresh)
+		}
+		var token = await refresh
+		if (!token || (options.signal && options.signal.aborted)) return response
+		headers.set("Authorization", "Bearer " + token)
+	} catch (e) { return response }
+	var retry = await fetch(url, Object.assign({}, options, { headers: headers }))
+	if (!retry.ok) return retry
+	// A sign-out or account switch can also land while the replay is on the
+	// wire. History restoration must never merge those late rows locally.
+	var active = await authClient.auth.getSession()
+	var session = active.data.session
+	return !active.error && session && authReadSessionId(session.access_token) === authReadSessionId(token)
+		? retry : response
+}
+
 function getAuthClient() {
 	if (authClient !== null) return authClient
 	if (typeof supabase === "undefined" || !authIsConfigured()) return null
 	authClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+		global: { fetch: authFetch },
 		auth: {
 			persistSession: true,      // stay signed in across reloads
 			autoRefreshToken: true,    // renew before the JWT expires
