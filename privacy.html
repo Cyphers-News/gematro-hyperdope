@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Privacy policy | Cyphers</title>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; frame-src 'none'; form-action 'self'; base-uri 'none'; object-src 'none'">
+
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-29C7RM73G7"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-29C7RM73G7');
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="shortcut icon" type="image/x-icon" href="res/favicon.png?v=20260821a">
+
+<script src="lib/jquery.min.js?v=20260821b"></script>
+<script src="lib/supabase.min.js?v=20260821b"></script>
+
+<link rel="stylesheet" type="text/css" href="calc/styles.css?v=20260920c">
+<link rel="stylesheet" type="text/css" href="auth/auth.css?v=ff67422e1a7e85b5">
+
+<script src="auth/supabase-config.js?v=20260821b"></script>
+<script src="auth/auth.js?v=ff661c318cff241a"></script>
+<script src="auth/auth-ui.js?v=cc46da0f1229e45b"></script>
+<style>
+	.privacyBody { text-align: left; line-height: 1.55; }
+	.privacyBody h2 { font-size: 1.05em; margin: 1.4em 0 0.4em; }
+	.privacyBody p, .privacyBody li { margin: 0.4em 0; }
+	.privacyBody ul { padding-left: 1.3em; }
+	.privacyUpdated { opacity: 0.7; font-size: 90%; }
+</style>
+</head>
+
+<body>
+<canvas id="canv"></canvas>
+
+	<a class="authBackBtn" href="index.html" onclick="authBackFlash(this)">&#8592; Back to the calculator</a>
+
+<div class="authPage">
+	<div class="authCard">
+		<img class="authLogo" src="res/cyphers-logo.png" alt="Cyphers">
+
+		<div class="authTitle">Privacy policy</div>
+		<div class="authSubtitle privacyUpdated">Last updated 12 December 2026</div>
+
+		<div class="privacyBody">
+			<p>Cyphers (cyphers.news and ciphers.news) is a free gematria calculator. You can use the whole calculator without an account. An account only adds things like saving your work, the leaderboard, chat and friends. This page explains what we keep when you make one, and what we do with it.</p>
+
+			<h2>What we collect</h2>
+			<ul>
+				<li><strong>Account details.</strong> Your email address, your chosen username and the password you set (stored only as a one-way hash, never in a readable form).</li>
+				<li><strong>Sign-in with Discord or Google.</strong> If you sign in that way, the provider gives us your email address, your display name and your profile picture. We do not get your password, your contacts or your messages, and we cannot post as you.</li>
+				<li><strong>Things you add.</strong> A profile picture you upload, submissions you make to the leaderboard, chat and forum messages, friend connections, and your settings.</li>
+				<li><strong>Usage data.</strong> Google Analytics gives us anonymous, aggregate numbers such as how many people visit and which pages they open. We do not use it to identify you.</li>
+			</ul>
+
+			<h2>How we use it</h2>
+			<ul>
+				<li>To sign you in and keep your account yours.</li>
+				<li>To show your username and picture where you take part: the leaderboard, chat, the forum and your friends list.</li>
+				<li>To send you account emails: email confirmation, password resets and the like. We do not send marketing emails.</li>
+				<li>To keep the site working and to stop abuse.</li>
+			</ul>
+			<p>We do not sell your data, and we do not share it with advertisers.</p>
+
+			<h2>Keeping it safe</h2>
+			<ul>
+				<li>Sign-up, sign-in and password reset are protected by Cloudflare Turnstile, a bot check that works without tracking you.</li>
+				<li>When you choose a password we check it against known leaked-password lists, using a method that never sends the password itself.</li>
+				<li>All traffic to the site and to our database is encrypted.</li>
+			</ul>
+
+			<h2>Who holds the data</h2>
+			<p>Your account and everything you add are stored by <strong>Supabase</strong>, our database and sign-in provider. The site itself is served by <strong>GitHub Pages</strong>. Account emails go through our email provider. Each of them handles data only on our instructions and under their own security commitments.</p>
+
+			<h2>Your choices</h2>
+			<ul>
+				<li>You can change your username, picture and email from your profile page at any time.</li>
+				<li>You can delete your account from your profile page. That removes your profile, your submissions and your messages. Aggregate analytics are not tied to you, so there is nothing there to delete.</li>
+				<li>You can use the calculator with no account at all.</li>
+			</ul>
+
+			<h2>Cookies and local storage</h2>
+			<p>Signing in stores a session token in your browser's local storage so you stay signed in. Google Analytics sets its own cookies for the anonymous usage counts above. We set nothing else.</p>
+
+			<h2>Changes and contact</h2>
+			<p>If this policy changes in a way that matters, we will say so on this page and update the date at the top. Questions go to <a href="mailto:hello@cyphers.news">hello@cyphers.news</a>.</p>
+		</div>
+	</div>
+</div>
+
+<script src="auth/auth-rain.js?v=20260821b"></script>
+<script src="calc/coderain.js?v=20260821b"></script>
+<script>
+// honour a saved style/intensity if the visitor has used the calculator
+if (window.coderainStyleSaved) { coderainStyle = window.coderainStyleSaved }
+if (window.coderainDensitySaved) { coderainDensity = window.coderainDensitySaved }
+if (window.coderainSpeedSaved) { coderainSpeedMul = window.coderainSpeedSaved }
+toggleCodeRain();
+$(window).on("resize", function () { if (optMatrixCodeRain) toggleCodeRain(); });
+</script>
+</body>
+</html>

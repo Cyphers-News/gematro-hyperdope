@@ -216,6 +216,18 @@
 .authBtnDiscord:hover:not(:disabled) { background-color: #4752c4; }
 .authBtnDiscord svg { width: 18px; height: 18px; fill: currentColor; }
 
+.authBtnGoogle {
+	background-color: #fff;
+	border-color: #dadce0;
+	color: #1f1f1f;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5em;
+}
+.authBtnGoogle:hover:not(:disabled) { background-color: #f1f3f4; }
+.authBtnGoogle svg { width: 18px; height: 18px; }
+
 .authDivider {
 	display: flex;
 	align-items: center;
