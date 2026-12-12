@@ -220,4 +220,32 @@ assert.ok(/\/\^\[a-zA-Z0-9_\\-\]\+\\\.html\$\//.test(auth.replace(/\s/g, '')) ||
 assert.ok(/^[a-zA-Z0-9_\-]+\.html$/.test('profile.html'), 'and accepts an ordinary page');
 console.log('redirects: only local .html pages are followed after sign-in');
 
+// ---- the bot check reaches every protected request ------------------------
+//
+// Once captcha protection is on in Supabase, a sign-up, sign-in, reset or
+// resend that carries no Turnstile token is refused. So every page that makes
+// one of those calls must load the widget and allow it in its policy, and
+// auth.js must attach the token to each of the four calls - and to nothing
+// that is not checked, so the reset-link flow keeps working.
+['login.html', 'register.html', 'forgot-password.html', 'admin.html'].forEach((name) => {
+  const page = read(name);
+  const csp = /content="(default-src[^"]*)"/.exec(page)[1];
+  assert.ok(/script-src[^;]*https:\/\/challenges\.cloudflare\.com/.test(csp), name + ': policy allows the Turnstile script');
+  assert.ok(/frame-src[^;]*https:\/\/challenges\.cloudflare\.com/.test(csp), name + ': policy allows the Turnstile frame');
+  assert.ok(/<script src="auth\/captcha\.js\?v=/.test(page), name + ': loads the captcha helper');
+  assert.ok(/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js\?onload=captchaInit/.test(page), name + ': loads Turnstile and hands it captchaInit');
+  assert.ok(/id="captcha"/.test(page), name + ': has somewhere to draw the widget');
+});
+['signUp', 'signInWithPassword', 'resetPasswordForEmail', 'resend'].forEach((call) => {
+  const i = auth.indexOf('client.auth.' + call + '(');
+  assert.ok(i > -1, call + ' is made from auth.js');
+  assert.ok(/captchaToken: captchaToken/.test(auth.slice(i, i + 400)), call + ' carries the bot-check token');
+});
+assert.ok(/captchaToken: captchaToken/.test(read('auth/admin.js')), 'the admin-triggered reset carries the token too');
+const pwUpdate = auth.slice(auth.indexOf('function authUpdatePassword'), auth.indexOf('function authResendVerification'));
+assert.ok(pwUpdate.length > 0 && !/captchaToken/.test(pwUpdate), 'the password update after a reset link sends none: the link already identifies the user');
+const captcha = read('auth/captcha.js');
+assert.ok(/resolve\(undefined\)/.test(captcha) && !/reject\(/.test(captcha), 'a widget that cannot load never blocks the request itself - the server decides');
+console.log('bot check: four pages load the widget, four calls carry its token, the reset flow is untouched');
+
 console.log('\nall security checks passed');

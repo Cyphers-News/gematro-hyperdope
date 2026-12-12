@@ -102,6 +102,36 @@ testing. Before real traffic, set your own SMTP under **Project Settings → Aut
 
 ---
 
+## 5. Bot check (Cloudflare Turnstile)
+
+Sign-up, sign-in, "forgot password" and "resend the link" can be put behind a
+Turnstile check, which stops scripted sign-ups and password-guessing without
+showing most people anything. The pieces:
+
+- `auth/captcha.js` renders the widget (site key `0x4AAAAAAGsjki1-2-zq_3eo`,
+  public by design) on `login`, `register`, `forgot-password` and `admin`, and
+  `auth.js` attaches its token to the four protected calls. Discord sign-in is
+  OAuth and is not checked.
+- Those four pages allow `https://challenges.cloudflare.com` in `script-src`
+  and `frame-src` of their Content-Security-Policy. Without that the widget
+  cannot load.
+- The widget belongs to the Cloudflare account that owns the `cyphers.news`
+  domain (Turnstile -> widget "Cyphers auth"); its hostnames are
+  `cyphers.news`, `ciphers.news` and `localhost`.
+
+**Turning it on** (one switch, project-wide, affects every site on this
+Supabase project at once): **Authentication -> Attack Protection -> Enable
+Captcha protection**, provider **Turnstile**, paste the widget's *secret* key,
+save. Deploy this code to **every** site on the project first: from the moment
+the switch is on, a sign-in that carries no token is refused.
+
+The pages degrade softly. If the widget cannot load, the request still goes
+out without a token; Supabase then refuses it and the visitor sees "The bot
+check did not pass" with the advice to allow `challenges.cloudflare.com`.
+Turning the switch off again restores the old behaviour with no code change.
+
+---
+
 ## Environment variables
 
 **None are required.** There is no build step to substitute them into a static
