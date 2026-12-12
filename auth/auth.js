@@ -401,6 +401,39 @@ function authLinkDiscord() {
 	})
 }
 
+// Google sign-in, the same shape as Discord: the client secret lives in
+// Supabase, Google returns a code to Supabase, and Supabase does the token
+// exchange server-side. Google supplies openid, email and profile by default,
+// which is all the calculator needs.
+function authSignInWithGoogle() {
+	var client = getAuthClient()
+	if (client === null) return Promise.reject(new Error("Authentication is not configured yet."))
+	return client.auth.signInWithOAuth({
+		provider: "google",
+		options: {
+			redirectTo: authSiteUrl("index.html")
+		}
+	}).then(function (res) {
+		if (res.error) throw res.error
+		return res.data
+	})
+}
+
+// Links Google to the account that is already signed in, rather than creating
+// a second one (see authLinkDiscord).
+function authLinkGoogle() {
+	var client = getAuthClient()
+	if (client === null) return Promise.reject(new Error("Authentication is not configured yet."))
+	if (!client.auth.linkIdentity) return Promise.reject(new Error("This Supabase version does not support identity linking."))
+	return client.auth.linkIdentity({
+		provider: "google",
+		options: { redirectTo: authSiteUrl("index.html") }
+	}).then(function (res) {
+		if (res.error) throw res.error
+		return res.data
+	})
+}
+
 function authSignOut() {
 	var client = getAuthClient()
 	if (client === null) return Promise.resolve()
