@@ -3,7 +3,7 @@
 <head>
 <title>Admin | Cyphers</title>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://maps.googleapis.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://maps.googleapis.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; frame-src https://challenges.cloudflare.com; form-action 'self'; base-uri 'none'; object-src 'none'">
 
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-29C7RM73G7"></script>
@@ -21,13 +21,15 @@
 <script src="lib/supabase.min.js?v=20260821b"></script>
 
 <link rel="stylesheet" type="text/css" href="calc/styles.css?v=20260920c">
-<link rel="stylesheet" type="text/css" href="auth/auth.css?v=5e6c6ba35d051614">
+<link rel="stylesheet" type="text/css" href="auth/auth.css?v=bcf6a7171bc85b08">
 <link rel="stylesheet" type="text/css" href="auth/admin.css?v=4cf267d8f558e71e">
 
 <script src="auth/supabase-config.js?v=20260821b"></script>
-<script src="auth/auth.js?v=3e7da3306b959a03"></script>
+<script src="auth/auth.js?v=0cf08df886074e7e"></script>
 <script src="auth/auth-ui.js?v=cc46da0f1229e45b"></script>
-<script src="auth/admin.js?v=02dcc461ba110d12"></script>
+<script src="auth/captcha.js?v=9de7c499c62c1f83"></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=captchaInit&render=explicit" async defer></script>
+<script src="auth/admin.js?v=5958d9ed141ae95a"></script>
 <script src="auth/admin-ui.js?v=4b08a71b7c1ee53b"></script>
 </head>
 
@@ -81,5 +83,6 @@ $(document).ready(function () {
 	});
 });
 </script>
+<div id="captcha" class="authCaptcha"></div>
 </body>
 </html>

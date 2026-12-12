@@ -257,6 +257,7 @@ function authFriendlyError(err) {
 	if (m.indexOf("rate limit") > -1 || m.indexOf("too many requests") > -1) return "Too many attempts. Please wait a minute and try again."
 	if (m.indexOf("failed to fetch") > -1 || m.indexOf("networkerror") > -1) return "Could not reach the server. Check your connection."
 	if (m.indexOf("token has expired") > -1 || m.indexOf("invalid token") > -1) return "That link has expired. Please request a new one."
+	if (m.indexOf("captcha") > -1) return "The bot check did not pass. Reload the page and try again. If you use an ad blocker, allow challenges.cloudflare.com for this site."
 	var u = authUsernameError(err)
 	if (u) return u
 	return err.message || "Something went wrong. Please try again."
@@ -315,34 +316,54 @@ function authAvatarUrl() {
 
 // ---- actions ----------------------------------------------------------
 
+// Supabase can be set to refuse sign-up, sign-in, password-reset and resend
+// requests that carry no Turnstile token (Authentication -> Attack Protection).
+// On pages that load auth/captcha.js this fetches the token and hands it to
+// the request; on pages that do not, the request goes out without one. The
+// token is single-use, so the widget is reset after every attempt, succeed or
+// fail. The server decides: nothing here can refuse a request on its own.
+function authWithCaptcha(send) {
+	var token = (typeof captchaGetToken === "function") ? captchaGetToken() : Promise.resolve(undefined)
+	return token.then(function (t) {
+		return send(t).then(function (res) {
+			if (typeof captchaConsume === "function") captchaConsume()
+			if (res.error) throw res.error
+			return res.data
+		}, function (err) {
+			if (typeof captchaConsume === "function") captchaConsume()
+			throw err
+		})
+	})
+}
+
 // The username travels in the sign-up's user metadata; the database writes
 // it to the new profile and refuses the sign-up if it is missing, invalid or
 // taken (handle_new_user).
 function authSignUp(email, password, username) {
 	var client = getAuthClient()
 	if (client === null) return Promise.reject(new Error("Authentication is not configured yet."))
-	return client.auth.signUp({
-		email: String(email).trim(),
-		password: password,
-		options: {
-			emailRedirectTo: authSiteUrl("login.html"),
-			data: { username: authUsernameNormalize(username) }
-		}
-	}).then(function (res) {
-		if (res.error) throw res.error
-		return res.data
+	return authWithCaptcha(function (captchaToken) {
+		return client.auth.signUp({
+			email: String(email).trim(),
+			password: password,
+			options: {
+				emailRedirectTo: authSiteUrl("login.html"),
+				data: { username: authUsernameNormalize(username) },
+				captchaToken: captchaToken
+			}
+		})
 	})
 }
 
 function authSignIn(email, password) {
 	var client = getAuthClient()
 	if (client === null) return Promise.reject(new Error("Authentication is not configured yet."))
-	return client.auth.signInWithPassword({
-		email: String(email).trim(),
-		password: password
-	}).then(function (res) {
-		if (res.error) throw res.error
-		return res.data
+	return authWithCaptcha(function (captchaToken) {
+		return client.auth.signInWithPassword({
+			email: String(email).trim(),
+			password: password,
+			options: { captchaToken: captchaToken }
+		})
 	})
 }
 
@@ -391,11 +412,11 @@ function authSignOut() {
 function authRequestPasswordReset(email) {
 	var client = getAuthClient()
 	if (client === null) return Promise.reject(new Error("Authentication is not configured yet."))
-	return client.auth.resetPasswordForEmail(String(email).trim(), {
-		redirectTo: authSiteUrl("reset-password.html")
-	}).then(function (res) {
-		if (res.error) throw res.error
-		return res.data
+	return authWithCaptcha(function (captchaToken) {
+		return client.auth.resetPasswordForEmail(String(email).trim(), {
+			redirectTo: authSiteUrl("reset-password.html"),
+			captchaToken: captchaToken
+		})
 	})
 }
 
@@ -411,13 +432,12 @@ function authUpdatePassword(newPassword) {
 function authResendVerification(email) {
 	var client = getAuthClient()
 	if (client === null) return Promise.reject(new Error("Authentication is not configured yet."))
-	return client.auth.resend({
-		type: "signup",
-		email: String(email).trim(),
-		options: { emailRedirectTo: authSiteUrl("login.html") }
-	}).then(function (res) {
-		if (res.error) throw res.error
-		return res.data
+	return authWithCaptcha(function (captchaToken) {
+		return client.auth.resend({
+			type: "signup",
+			email: String(email).trim(),
+			options: { emailRedirectTo: authSiteUrl("login.html"), captchaToken: captchaToken }
+		})
 	})
 }
 

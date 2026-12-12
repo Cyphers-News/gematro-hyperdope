@@ -138,11 +138,17 @@ function adminSendReset(id) {
 	var c = adminClient()
 	if (c === null) return Promise.reject(new Error("Not signed in"))
 	return adminRpc("admin_user_email", { target: id }).then(function (addr) {
-		return c.auth.resetPasswordForEmail(addr, {
-			redirectTo: window.location.origin + "/reset-password.html"
-		}).then(function (res) {
-			if (res.error) throw adminErr(res.error)
+		// the reset endpoint is behind the same bot check as the public forms,
+		// so the panel carries a Turnstile token too (auth/captcha.js)
+		return authWithCaptcha(function (captchaToken) {
+			return c.auth.resetPasswordForEmail(addr, {
+				redirectTo: window.location.origin + "/reset-password.html",
+				captchaToken: captchaToken
+			})
+		}).then(function () {
 			return true
+		}, function (err) {
+			throw adminErr(err)
 		})
 	})
 }

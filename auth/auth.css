@@ -153,6 +153,10 @@
 
 .authField { margin-bottom: 0.9em; }
 
+/* Turnstile host: empty unless Cloudflare asks this visitor for a challenge */
+.authCaptcha { display: flex; justify-content: center; }
+.authCaptcha:not(:empty) { margin: 0.4em 0 0.9em; }
+
 .authLabel {
 	display: block;
 	font-size: 82%;
