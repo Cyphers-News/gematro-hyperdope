@@ -4,6 +4,12 @@
 <title>Create account | Cyphers</title>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://maps.googleapis.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; frame-src https://challenges.cloudflare.com; form-action 'self'; base-uri 'none'; object-src 'none'">
+<!-- Clickjacking guard. GitHub Pages cannot send X-Frame-Options, and
+     frame-ancestors is ignored in a meta CSP, so the page stays hidden until
+     it knows it is not inside another site's frame. Frames from this site
+     itself still work. -->
+<style id="frameGuard">html{display:none!important}</style>
+<script>(function(){var ok=false;try{ok=(window.self===window.top)||(window.top.location.origin===window.location.origin)}catch(e){}if(ok){var g=document.getElementById("frameGuard");if(g)g.parentNode.removeChild(g)}else{try{window.top.location=window.location.href}catch(e){}}})()</script>
 
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-29C7RM73G7"></script>
@@ -24,7 +30,7 @@
 <link rel="stylesheet" type="text/css" href="auth/auth.css?v=ff67422e1a7e85b5">
 
 <script src="auth/supabase-config.js?v=20260821b"></script>
-<script src="auth/auth.js?v=ff661c318cff241a"></script>
+<script src="auth/auth.js?v=a5715f53f72d8186"></script>
 <script src="auth/auth-ui.js?v=cc46da0f1229e45b"></script>
 <script src="auth/captcha.js?v=9de7c499c62c1f83"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=captchaInit&render=explicit" async defer></script>

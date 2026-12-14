@@ -336,12 +336,22 @@ function authWithCaptcha(send) {
 	})
 }
 
+// A sign-in this browser started itself. The new site's synced stores (birth
+// details, goals, calculator history: src/lib/local-owner.ts) only adopt what
+// was made here while signed out when a sign-in started here within the last
+// day, so a sign-in link someone else sent cannot carry this browser's copy
+// into their account.
+function authNoteSignInIntent() {
+	try { window.localStorage.setItem("cyphers.signin.intent.v1", String(Date.now())) } catch (e) {}
+}
+
 // The username travels in the sign-up's user metadata; the database writes
 // it to the new profile and refuses the sign-up if it is missing, invalid or
 // taken (handle_new_user).
 function authSignUp(email, password, username) {
 	var client = getAuthClient()
 	if (client === null) return Promise.reject(new Error("Authentication is not configured yet."))
+	authNoteSignInIntent()
 	return authWithCaptcha(function (captchaToken) {
 		return client.auth.signUp({
 			email: String(email).trim(),
@@ -358,6 +368,7 @@ function authSignUp(email, password, username) {
 function authSignIn(email, password) {
 	var client = getAuthClient()
 	if (client === null) return Promise.reject(new Error("Authentication is not configured yet."))
+	authNoteSignInIntent()
 	return authWithCaptcha(function (captchaToken) {
 		return client.auth.signInWithPassword({
 			email: String(email).trim(),
@@ -373,6 +384,7 @@ function authSignIn(email, password) {
 function authSignInWithDiscord() {
 	var client = getAuthClient()
 	if (client === null) return Promise.reject(new Error("Authentication is not configured yet."))
+	authNoteSignInIntent()
 	return client.auth.signInWithOAuth({
 		provider: "discord",
 		options: {
@@ -408,6 +420,7 @@ function authLinkDiscord() {
 function authSignInWithGoogle() {
 	var client = getAuthClient()
 	if (client === null) return Promise.reject(new Error("Authentication is not configured yet."))
+	authNoteSignInIntent()
 	return client.auth.signInWithOAuth({
 		provider: "google",
 		options: {
