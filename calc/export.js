@@ -165,7 +165,7 @@ function breakdownExportHeader() {
 	var col = (optColoredCiphers) ? 'color: hsl('+curCipher.H+' '+curCipher.S+'% '+curCipher.L+'% / 1);' : ''
 
 	var o = '<div class="breakExportHeader">'
-	o += '<div class="breakExportPhrase">'+phrase+'</div>'
+	o += '<div class="breakExportPhrase">'+escHtml(phrase)+'</div>'
 	o += '<div class="breakExportMeta">'
 	o += '<span class="breakExportTotal">'+total+'</span>'
 	o += '<span class="breakExportCiph" style="'+col+'">'+curCipher.cipherName+gemCalcModeLabel(curCipher)+'</span>'

@@ -120,6 +120,21 @@ Deno.serve(async (req: Request) => {
 
 	const admin = createClient(url, serviceKey)
 
+	// 0. the cheap checks first: a banned or suspended sender, someone who is not
+	// a friend, a block, the per-minute pace, and a sender who has had 30
+	// messages stopped in the last hour all end here, before any AI call is paid
+	// for. chat_send_as checks all but the last again when it stores the message.
+	const { error: preErr } = await admin.rpc("chat_precheck", { sender: me.id, target })
+	if (preErr) {
+		if (preErr.code === "P0001") return json({ error: preErr.message }, 400)
+		// PGRST202: the function is not in the database yet (this was deployed
+		// before 20261214020000_security_fixes.sql ran); chat_send_as still checks
+		if (preErr.code !== "PGRST202") {
+			console.error("chat_precheck failed:", preErr)
+			return json({ error: "Moderation is unavailable — try again shortly" }, 503)
+		}
+	}
+
 	// 1. rules. Same function the database would run on its own, called here so
 	// a rule rejection never costs an AI call.
 	const { data: checked, error: checkErr } = await admin.rpc("mod_check", { body })

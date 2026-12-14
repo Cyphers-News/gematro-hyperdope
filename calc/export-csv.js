@@ -279,6 +279,8 @@ function calcOptionNames() {
 // something that is not an option, or carrying anything JSON cannot express,
 // is skipped rather than run.
 function importCalcOptions(calcOpt) { // load user options
+	// the options that really hold text; every other one takes a number or a boolean
+	var CALC_TEXT_OPTIONS = ["optHistTableCaption", "astroSystem", "astroViewMode", "coderainStyle"]
 	if (Array.isArray(calcOpt)) {
 		var allowed = calcOptionNames()
 		var skipped = 0
@@ -299,6 +301,26 @@ function importCalcOptions(calcOpt) { // load user options
 				// every value on the right of the separator is valid JSON
 				value = JSON.parse(line.slice(eq + 3))
 			} catch (e) { skipped++; continue }
+
+			// The value must keep its option's type. Several numeric options are
+			// written straight into the menus' HTML, so a string arriving for one
+			// of them was markup from someone else's file. Numbers and booleans
+			// take a finite number or a boolean, as they already hold; sliders
+			// leave their option as text like "200", which still counts as a
+			// number here. An option already holding words takes words, without
+			// markup characters; the ones in CALC_TEXT_OPTIONS take any text
+			// (they are escaped where they are shown).
+			var cur = window[name]
+			var t = typeof value
+			var want = typeof cur
+			var isText = CALC_TEXT_OPTIONS.indexOf(name) !== -1
+			if (want === "string" && !isText && cur.trim() !== "" && isFinite(Number(cur))) want = "number"
+			var fits = isText ? t === "string"
+				: (want === "boolean") ? t === "boolean"
+				: (want === "number") ? (t === "number" && isFinite(value))
+				: (want === "string") ? (t === "string" && !/[<>&\x22\x27]/.test(value))
+				: (t === "boolean" || (t === "number" && isFinite(value)))
+			if (!fits) { skipped++; continue }
 
 			// these are top-level `var`s in calc.js, so they are window
 			// properties - the same target the assignment used to reach

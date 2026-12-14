@@ -52,7 +52,8 @@ function calcOptionsJson(file) {
 //
 // Both halves of a settings blob are parsed as data, never executed. The
 // ciphers go through ciphersFromListBody() and the options through
-// importCalcOptions(), which checks each name against calcOptionsArr. Neither
+// importCalcOptions(), which checks each name against calcOptionsArr and
+// keeps every value to its option's type (numbers stay numbers). Neither
 // runs code from the file, so an imported settings file is inert even when it
 // came from somebody else.
 function applyCalcSettingsString(file, silentMode = false, strictRestore = false) {
