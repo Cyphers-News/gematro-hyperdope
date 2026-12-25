@@ -103,7 +103,7 @@ cipherList = [
 	// Based Atlanteanism proper: Standard minus Alphanumeric Qabbala, with no
 	// divide. This is the headline cipher of the pair - "truth" is 666 here
 	// and 74 in the Denovated one above, and the 666 is the number people are
-	// actually looking for. Same for "Remigration Spirit".
+	// actually looking for.
 	//
 	// A separate cipher rather than a second number bolted onto the Reduced
 	// one, because every part of the app that looks up a value - Matches, the

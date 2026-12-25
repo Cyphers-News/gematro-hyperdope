@@ -947,10 +947,9 @@ function pcLookupPlace() {
 // Picking a place has to set the UTC offset as well as the coordinates.
 //
 // It did not, and the offset stayed on whatever it was - 0 for anyone who had
-// not touched it. So a birth time entered as local Brooklyn time was read as
-// UTC, four hours out, and the Ascendant came back two signs wrong: Gemini
-// 16°44' for a chart whose Ascendant is Leo 8°31'. The angles were right all
-// along; they were being asked about the wrong moment.
+// not touched it. So a birth time entered as local time was read as UTC,
+// hours out, and the Ascendant came back signs away from where it belongs. The
+// angles were right all along; they were being asked about the wrong moment.
 //
 // Longitude only gives solar time, so the offset is a starting guess: real
 // zones follow borders, some are on the half hour, and daylight saving depends

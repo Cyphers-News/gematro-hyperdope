@@ -10,7 +10,7 @@ Decode your reality.  Discover hidden synchronicities and encode your own!
 
 Try it live at https://cyphers.news/
 
-The Cyphers, Gematro, Hyperdope Gematria project values these principles:
+The Cyphers and Hyperdope Gematria project values these principles:
 
 <ul>
 <li>Accessible and relevant word and phrase matching</li>
@@ -79,7 +79,7 @@ Distributed under the GNU General Public License v2.0. See `LICENSE` for more in
 ## Contact
 
 Cyphers News - [@CyphersNews on X](https://x.com/CyphersNews) -
-cypherstvuk@gmail.com
+hello@cyphers.news
 
 Cyphers Project Link: [Cyphers News](https://github.com/CyphersNews/gematro-hyperdope)
 
@@ -93,7 +93,8 @@ Hyperdope Project Link: [Hyperdope Gematria](https://github.com/malonehunter/hyp
 <!-- ACKNOWLEDGMENTS -->
 ## Acknowledgments
 
-* Special thanks to @Saun-Virroco, the creator of Gematro, who's first name is Mikhail, on which this calculator is entirely based albeit our alterations.  
-* [NetVoid, who preserved the Gematro repo and secured the database](https://github.com/CyphersNews/cyphersnews.github.io)
+* [Net Void, who makes Cyphers News, preserved the Gematro repo and secured the database](https://github.com/CyphersNews/cyphersnews.github.io)
 * [Alektryon, who contributed many cyphers, configurations, and reviews.](https://github.com/Alektryon)
 * [Hyperdope, who made the live database an option again after Gematro took his version of that code offline. Furthermore, thank you for starting the project of narrowing down our database.](https://github.com/malonehunter/hyperdope-gematria)
+* Resonating Loop, a previous contributor
+* This calculator is based on GEMATRO (2021), changed by Cyphers News since 2023.

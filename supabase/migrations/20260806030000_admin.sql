@@ -107,10 +107,13 @@ create trigger profiles_guard_privileged
 -- The first one is bootstrapped by email here. After that admins are made by
 -- admins, so this block never needs editing again - and it is written to be
 -- harmless if that address has not signed up yet.
+--
+-- YOUR-ADDRESS is a placeholder: sign up on your own copy first, then put the
+-- address you signed up with here before you run this file.
 -- ---------------------------------------------------------------------
 
 do $$
-declare bootstrap text := 'joehenderson196@gmail.com';
+declare bootstrap text := 'YOUR-ADDRESS';
 begin
   perform set_config('app.admin_action', 'on', true);
   update public.profiles p set is_admin = true

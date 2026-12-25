@@ -386,12 +386,13 @@ it to that grant** — otherwise it will silently fail to save.
 Bootstrapped by email in the migration:
 
 ```sql
-do $$ declare bootstrap text := 'joehenderson196@gmail.com';
+do $$ declare bootstrap text := 'YOUR-ADDRESS';
 ```
 
-Change that line before running it if you want a different first admin. After
-that, admins are made by admins from the Users section — the block never needs
-editing again, and it does nothing if that address has not signed up yet.
+`YOUR-ADDRESS` is a placeholder: sign up first, then put your own address there
+before running it. After that, admins are made by admins from the Users section
+— the block never needs editing again, and it does nothing if that address has
+not signed up yet.
 
 ### Where permission is decided
 

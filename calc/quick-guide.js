@@ -342,7 +342,7 @@ var cipherCategoryIntro = {
 	"Maths": "🔢 Cyphers built directly from a mathematical sequence or constant - primes, squares, the digits of &pi;, and the like.",
 	"Thelemic": "🔯 More frequently used in a Thelemic context, mostly in the analysis of Aleister Crowley&rsquo;s &ldquo;Liber AL vel Legis&rdquo; (The Book of the Law).",
 	"Alphanumeric": "🔤 Experimental cyphers built on the same principles as other well-known cyphers, but extended to cover the alphanumeric sequence 0-Z (or beyond).",
-	"Alchemology": "⚗️ This calculator&rsquo;s own Alchemology numbering scheme (1, 4, 7, 9, 11, 12, 14, 16, 19, 20, 23&hellip;) applied across many different alphabets and constants, in place of a historical value chart.",
+	"Alchemology": "⚗️ The Alchemology numbering scheme (1, 4, 7, 9, 11, 12, 14, 16, 19, 20, 23&hellip;) applied across many different alphabets and constants, in place of a historical value chart.",
 	"Cryptography": "🔐 Quite different from the rest of the calculator: these are substitution cyphers used to encode or encrypt a word or phrase, rather than to add up to a number.",
 	"Experimental": "🧪 Cyphers devised either by the author of this calculator or by others, kept separate while their results and reception are still being weighed.",
 	"Extra": "➕ Cyphers that did not fit cleanly into any other category.",
@@ -386,12 +386,12 @@ var cipherInfoText = {
 	"Alphanumeric Trigonal": "🔢 Same principle as Alphanumeric Primes, adapted to the sequence of trigonal (triangular) numbers.",
 	"Alphanumeric Squares": "🔢 Same principle as the ciphers above, associating the alphanumeric digits 0-Z with the sequence of tetragonal (square) numbers.",
 	"Alphanumeric Satanic": "📜 Expands the alphanumeric sequence to include the numerals 0-9, lowercase a-z, and uppercase A-Z - identical in structure to base-62 notation.<br><br>Originally called &ldquo;Satanic Qabbala&rdquo;, being a fusion of Alphanumeric Qabbala and Satanic Gematria, before this name.",
-	"Alphanumeric Halves": "📜 Inspired by Gematria of Nothing: an alphanumeric cipher that also includes negative values, first the numbers from 0 to 17, then the negative numbers from -17 to 0, so that &ldquo;Z&rdquo; (the initial letter of &ldquo;Zero&rdquo;) corresponds to 0 as well.<br><br>Named by Mikhail, the programmer who made the original GEMATRO.",
-	"Synx": "📜 Makes a direct correspondence between the 36 alphanumeric digits 0-Z and the 36 divisors of 1260, the smallest natural number having exactly 36 divisors.<br><br>Originally called &ldquo;Alphanumeric 1260&rdquo;, later changed to &ldquo;Synx&rdquo; due to a series of synchronicities involving this cipher. Discovered in 2024 by Gematria Research.",
+	"Alphanumeric Halves": "📜 Inspired by Gematria of Nothing: an alphanumeric cipher that also includes negative values, first the numbers from 0 to 17, then the negative numbers from -17 to 0, so that &ldquo;Z&rdquo; (the initial letter of &ldquo;Zero&rdquo;) corresponds to 0 as well.<br><br>Named by the author of GEMATRO.",
+	"Synx": "📜 Makes a direct correspondence between the 36 alphanumeric digits 0-Z and the 36 divisors of 1260, the smallest natural number having exactly 36 divisors.<br><br>Originally called &ldquo;Alphanumeric 1260&rdquo;, later changed to &ldquo;Synx&rdquo; due to a series of synchronicities involving this cipher. Discovered in 2023 by Gematria Research.",
 	"Standard Alternative": "📜 Similar to Standard, except that after reaching the number 100, the sequence progresses in tens instead of hundreds (so after S=100 comes T=110, then U=120, etc, until Z=170).<br><br>The first known source to mention this cipher is Johann Henning&rsquo;s &ldquo;Cabbalologia&rdquo; (1683), which uses the Elizabethan English alphabet with 24 letters.",
 	"Satanic Reverse": "🔁 Reverses the order of the alphabet, while following the same numerical sequence (from 36 to 61) as Satanic Gematria.",
-	"Zeroing Key": "📜 Created by Mikhail, using both positive and negative numbers in a symmetrical fashion.",
-	"Mirroring Key": "📜 Created by Mikhail, using both positive and negative numbers in a symmetrical fashion.",
+	"Zeroing Key": "📜 Created by the author of GEMATRO, using both positive and negative numbers in a symmetrical fashion.",
+	"Mirroring Key": "📜 Created by the author of GEMATRO, using both positive and negative numbers in a symmetrical fashion.",
 	"Archaic Alphanumeric": "📜 Follows the same principle as Alphanumeric Qabbala, assigning the letters of the Elizabethan English alphabet specific values so that after 9 comes A=10, then B=11, etc, until Z=33 &ndash; not forgetting that I=J and U=V.<br><br>Originally called &ldquo;AQ-24&rdquo;, also sometimes called &ldquo;Baconian Alphanumeric&rdquo;.",
 	"Elizabethan 360": "🔢 Makes a direct association between the 24 letters of the Elizabethan English alphabet and the 24 divisors of 360, the smallest natural number that has exactly 24 divisors.",
 	"QWERTY": "⌨️ Modern cipher based on the QWERTY keyboard layout.",
@@ -624,7 +624,7 @@ function quickGuideShow(id) {
 
 // Credits, shown under every topic rather than hidden behind one.
 function quickGuideThanks() {
-	return '<p><span class="qgBold2">Special Thanks</p>\n<ul><li><span class="qgBold"> Spawn From</span> - <span class="qgBold"><a href="https://gematrinator.com/calculator" target="_blank">@Gematrinator</a></span> & <span class="qgBold"><a href="https://gematro.github.io/" target="_blank">@Gematro</a></span>.</li> Cyphers is possible due to their original code. <br> Gematro is considered a Cyphers co-founder.<br> His username was @Saun_Virroco back then. <br> Cyphers News = [155 Ordinal] = Saun_Virroco. <br><br> <li><span class="qgBold">Cyphers - suggestions by</span> <span class="qgBold"><a href="https://gematriaresearch.blogspot.com/" target="_blank">@GematriaResearch.</a> <br> Known as Alektryon and our third co-founder. </span></li><br><li><span class="qgBold">Cyphers News</span> - by Net Void. Calculator by: <br> Gematro. Contributors: Gematria Research, <br> Lake Onyx, Truth Audit, and Hyperdope. <br><br><li> <span class="qgBold">Gematria Club</span> - for actively promoting the site.</li><br><li><span class="qgBold">The CCRU</span> - Cybernetic Culture Research Unit.<br>Thanks to legend <span class="qgBold"><a href="https://x.com/xenocosmography" target="_blank">@Xenocosmography</a></span> and <br> scholar Gematria Research for the list:<br> Alphanumeric Qabbala & QWERTY cyphers. <br> Spawned since computer era - 1990s & Y2K. <br><br></li><li><span class="qgBold">[Disclaimer]</span> - <span class="qgBold">Synx</span> was discovered in 2024 <br>by <span class="qgBold"><a href="https://gematriaresearch.blogspot.com/" target="_blank">@GematriaResearch.</a></span> It is used in tandem.</li><br><li><span class="qgBold">Contact Us</span> - <span class="qgBold"><a href="https://x.com/CyphersNews" target="_blank">@CyphersNews</a></span> for more. </a></li></ul>'
+	return '<p><span class="qgBold2">Special Thanks</p>\n<ul><li><span class="qgBold">Cyphers News</span> - by <span class="qgBold">Net Void</span>. <br> Contributors: Gematria Research, <br> Lake Onyx, Truth Audit, and Hyperdope.</li><br><li><span class="qgBold">Previous contributor</span> - thanks to <span class="qgBold">Resonating&nbsp;Loop</span>.</li><br><li><span class="qgBold">Based on GEMATRO</span> (2021), <br> changed by Cyphers News since 2023.</li><br><li><span class="qgBold">Thanks to</span> <span class="qgBold"><a href="https://gematrinator.com/calculator" target="_blank">@Gematrinator</a></span>.</li><br><li><span class="qgBold">Cyphers - suggestions by</span> <span class="qgBold"><a href="https://gematriaresearch.blogspot.com/" target="_blank">@GematriaResearch.</a> <br> Known as Alektryon, co-founder. </span></li><br><li> <span class="qgBold">Gematria Club</span> - for actively promoting the site.</li><br><li><span class="qgBold">The CCRU</span> - Cybernetic Culture Research Unit.<br>Thanks to legend <span class="qgBold"><a href="https://x.com/xenocosmography" target="_blank">@Xenocosmography</a></span> and <br> scholar Gematria Research for the list:<br> Alphanumeric Qabbala & QWERTY cyphers. <br> Spawned since computer era - 1990s & Y2K. <br><br></li><li><span class="qgBold">[Disclaimer]</span> - <span class="qgBold">Synx</span> was discovered in 2023 <br>by <span class="qgBold"><a href="https://gematriaresearch.blogspot.com/" target="_blank">@GematriaResearch.</a></span> It is used in tandem.</li><br><li><span class="qgBold">Contact Us</span> - <span class="qgBold"><a href="https://x.com/CyphersNews" target="_blank">@CyphersNews</a></span> for more. </a></li></ul>'
 }
 
 function displayQuickstartGuide() {
@@ -677,31 +677,19 @@ function displayCyphersInfoPanel() {
 
 // ========================= Gematro credit =========================
 //
-// Opened from the About menu, where this was a plain line of text. It is the
-// attribution for the whole calculator, so it says plainly what is original
-// work and what is ours, and it routes feedback to the right person: notes on
-// the original software go to Mikhail, everything else comes to us.
+// Opened from the About menu: what this calculator is based on, in one line.
 //
 // Same shell as the guide and the contact panel - .quickGuide carries the
 // overlay, the sizing and the close behaviour, and closePanel(".quickGuide")
 // therefore closes this too.
 
-var GEMATRO_EMAIL = "mmiikh96@gmail.com"
-
 function displayGematroCredit() {
 	$('<div id="darkOverlay" onclick="closePanel(&quot;.quickGuide&quot;)"></div>').appendTo('body');
 
 	var o = '<div class="quickGuide creditPanel">'
-	o += '<p><span class="qgBold2">Coded by Gematro in 2021</span></p>'
+	o += '<p><span class="qgBold2">Based on GEMATRO (2021)</span></p>'
 
-	o += '<p>This calculator that you&rsquo;re using is based entirely on the original '
-	o += '<span class="qgBold">GEMATRO</span> calculator by Mikhail, with some changes and '
-	o += 'additions by Cyphers News.</p>'
-
-	o += '<p>Send any suggestions or feedback about the original software to '
-	o += '<a href="mailto:' + GEMATRO_EMAIL + '">' + GEMATRO_EMAIL + '</a> '
-	o += '(Mikhail, the original author of this software). Otherwise contact: '
-	o += '<a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a>.</p>'
+	o += '<p>This calculator is based on GEMATRO (2021), changed by Cyphers News since 2023.</p>'
 
 	o += '</div>'
 
@@ -715,12 +703,9 @@ function displayGematroCredit() {
 // posting anywhere: there is no server here to receive a form, and a mailto
 // keeps a copy in their sent items so they have a record of what they asked.
 
-// General is also CONTACT_EMAIL - the credit panel above only ever needed one
-// address, and every other use in this file already went through that name.
 var CONTACT_EMAIL_GENERAL = "hello@cyphers.news"
 var CONTACT_EMAIL_PRESS = "press@cyphers.news"
 var CONTACT_EMAIL_SUPPORT = "support@cyphers.news"
-var CONTACT_EMAIL = CONTACT_EMAIL_GENERAL
 
 var contactTopics = [
 	"Add a phrase to the database",
